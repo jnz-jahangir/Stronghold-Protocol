@@ -127,6 +127,42 @@ describe('multi-device (Chrome device emulation)', { skip: !ENABLED && 'set SP_E
     }), sels);
   }
 
+  test('themed match HUD keeps its frames aligned on touch screens', async () => {
+    const { page } = await open('phone-min', 'phase=PREP', { render: 'fallback' });
+    try {
+      const frames = await page.evaluate(() => {
+        const root = document.documentElement;
+        root.setAttribute('data-sp-match', '');
+        root.setAttribute('data-sp-slice', 'own_side_button own_menu_button');
+        for (const slot of ['own_side_button', 'own_menu_button']) {
+          root.style.setProperty(`--sp-img-${slot}`, 'url(/icons/app-192.png)');
+          root.style.setProperty(`--sp-slice-${slot}`, '12');
+          root.style.setProperty(`--sp-slice-rem-${slot}`, '.1rem');
+        }
+        return ['.gm__gear', '.effect'].map((selector) => {
+          const control = document.querySelector(selector);
+          const hit = getComputedStyle(control, '::before');
+          const frame = getComputedStyle(control, '::after');
+          return {
+            selector,
+            hitSize: [hit.width, hit.height],
+            hitImage: hit.borderImageSource,
+            frameInsets: frame.inset,
+            frameTransform: frame.transform,
+            frameImage: frame.borderImageSource.includes('/icons/app-192.png'),
+          };
+        });
+      });
+      for (const { selector, ...frame } of frames) {
+        assert.deepEqual(frame, {
+          hitSize: ['44px', '44px'], hitImage: 'none', frameInsets: '0px', frameTransform: 'none', frameImage: true,
+        }, selector);
+      }
+    } finally {
+      await page.close();
+    }
+  });
+
   for (const dev of Object.keys(DEVICES)) {
     test(`${dev}: title page — fits, touch classes, no zoom gestures, no errors`, async () => {
       const { page, problems } = await open(dev, '/');

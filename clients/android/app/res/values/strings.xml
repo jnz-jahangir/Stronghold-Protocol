@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">卫戍协议</string>
+    <string name="solo">离线单人</string>
+    <string name="server_address">服务器地址，例如 https://game.example.org</string>
+    <string name="connect">连接服务器</string>
+    <string name="launching">正在启动本地游戏…</string>
+    <string name="preparing_online">正在准备联机素材…</string>
+    <string name="start_timeout">启动超时。</string>
+    <string name="local_failed">本地游戏启动失败。%1$s</string>
+    <string name="local_stopped">本地游戏已停止。请重新启动。</string>
+    <string name="invalid_address">请输入完整的 HTTP 或 HTTPS 服务器地址。</string>
+    <string name="page_failed">无法打开游戏页面。%1$s</string>
+</resources>
