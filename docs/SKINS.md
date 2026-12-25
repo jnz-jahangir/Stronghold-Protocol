@@ -17,6 +17,17 @@ picture-only where the official `battleSkin` keeps the operator's model) as cosm
 gallery", DESIGN §37.331). They are official art on that machine only: never committed, never shipped, copied into
 `plugins/` by the owner.
 
+For a development checkout without the official client, `node tools/fetch-skins.mjs` builds the same cosmetic-plugin
+shape from the upstream `skin_table.json`, `fexli/ArknightsResource` battle Spine dump and
+`yuanyan3060/ArknightsGameResource` picture dump. It selects operators already present in this checkout's
+`data/assets.json`, writes the generated plugin
+to the ignored `plugins/arknights-official-skins/` folder and leaves missing upstream files in `missing.txt`. It
+includes avatars, portraits and battle Spine by default. Full illustrations are optional with `--illust` because they
+can exceed the 512 MB cosmetic-plugin limit. The command accepts `--limit N` for a small trial and `--clean` to
+replace an existing generated folder. Run
+`node tools/plugin.mjs pack plugins/arknights-official-skins` after a successful download, then enable the personal
+plugin in 设置 → 外观插件. Upstream art remains local and is not a repository or release artifact.
+
 ## The data: one overlay, no catalogue file
 
 ```
