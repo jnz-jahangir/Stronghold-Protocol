@@ -37,7 +37,10 @@ function facePack(theme, { width, height, titleY, titleColor, rootTier, withHigh
     pos: [78, titleY], anchors: [0, 0], children: [prof, childName],
   });
   const bonds = pnode('bond_list', [154, 58], { pos: [-77, -44], pivot: [0, 0] });
-  const groupChar = pnode('group_char', [width, theme === 'ac_s_closur' ? 205 : height], { children: [name, bonds] });
+  const portrait = pnode('char_portrait', [112, 224], { pos: [87, 123], pivot: [1, 1] });
+  const groupChar = pnode('group_char', [width, theme === 'ac_s_closur' ? 205 : height], { children: [
+    pnode('root_char', [width, height], { children: [portrait] }), name, bonds,
+  ] });
   const groupFrame = pnode('group_frame', [width, height], { children: [pnode('frame_obj_container', [100, 100])] });
   const equipName = pnode('root_name', [154, 24], {
     pos: [78, titleY], anchors: [0, 0], children: [pnode('icon', [20, 20], { pos: [-57, 0], image: image(null) }),
@@ -458,6 +461,7 @@ test('regulation card faces follow each theme prefab, including star angles and 
     width: 155, height: 187, titleY: 25, titleColor: '#FFFFFF', rootTier: { name: 'initial' },
   }), { tier: 6 });
   assert.deepEqual(initial.card, { w: 155, h: 187 });
+  assert.deepEqual(initial.portrait, { left: '33.871%', top: '-15.7754%', width: '72.2581%', height: '119.7861%' });
   assert.equal(initial.name.color, '#FFFFFF');
   assert.deepEqual(initial.tierBox.style, { left: '-1.2903%', top: '-0.5348%', width: '25.8065%', height: '21.3904%' });
   assert.deepEqual(initial.cost.style, { left: '49.3548%', top: '6.6845%' });
@@ -542,6 +546,7 @@ test('regulation card faces follow each theme prefab, including star angles and 
   const tierChip = chessNodes.find((node) => node.type?.name === 'TierChip');
   assert.equal(tierChip?.props.overlay?.type, 'i');
   assert.equal(hasClass(tierChip?.props.overlay, 'tier__prefab-vi'), true);
+  assert.deepEqual(chessNodes.find((node) => hasClass(node, 'scard__art')).props.style, closure6.portrait);
   assert.equal(chessNodes.some((node) => hasClass(node, 'scard__class')), false, 'the face shows profession mark and name only');
   const itemCard = ItemCard({ slot: { kind: 'item', id: 'item_x', price: 2 }, idx: 0, reg: true,
     faceModel: item, facePack: pack, onBuy() {}, onDetail() {} });

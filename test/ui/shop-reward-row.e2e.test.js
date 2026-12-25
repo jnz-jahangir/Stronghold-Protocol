@@ -21,7 +21,7 @@ const SIZES = [
   { name: '844×390 touch', viewport: { width: 844, height: 390, deviceScaleFactor: 2, isMobile: true, hasTouch: true, isLandscape: true } },
 ];
 
-describe('the free pick-one cards sit where the shop cards sit (DOM shop, headless Chrome)', { skip: !ENABLED && 'set SP_E2E=1 (and have Chrome) to run' }, () => {
+describe('DOM shop layout (headless Chrome)', { skip: !ENABLED && 'set SP_E2E=1 (and have Chrome) to run' }, () => {
   let srv;
   let browser;
   let base;
@@ -37,6 +37,58 @@ describe('the free pick-one cards sit where the shop cards sit (DOM shop, headle
   after(async () => {
     await browser?.close();
     await srv?.close();
+  });
+
+  test('规程 without a theme pack keeps names and icons inside the card', { timeout: 60000 }, async () => {
+    const page = await browser.newPage();
+    try {
+      await page.setRequestInterception(true);
+      page.on('request', (req) => {
+        if (new URL(req.url()).pathname === '/data/local-assets.json') {
+          return req.respond({ contentType: 'application/json', body: '{"groups":{}}' });
+        }
+        return req.continue();
+      });
+      await page.setViewport({ width: 1280, height: 720 });
+      await page.goto(`${base}/dev/game-mock.html?shot=1&render=fallback&phase=PREP&version=regulation`, { waitUntil: 'networkidle0' });
+      for (const viewport of [{ width: 1280, height: 720 }, ...SIZES.map((s) => s.viewport)]) {
+        await page.setViewport(viewport);
+        await page.waitForSelector('.shopbar--reg .scard__itemart');
+        await page.waitForSelector('.funds--reg');
+        const errors = await page.evaluate(() => {
+          const inside = (a, b) => a.width > 0 && a.height > 0 && a.left >= b.left - 0.5 && a.right <= b.right + 0.5
+            && a.top >= b.top - 0.5 && a.bottom <= b.bottom + 0.5;
+          const funds = document.querySelector('.funds--reg').getBoundingClientRect();
+          const cards = [...document.querySelectorAll('.shopbar--reg button.scard--reg')];
+          const errors = [];
+          for (const card of cards) {
+            const bounds = card.getBoundingClientRect();
+            const name = card.querySelector('.scard__nametxt')?.getBoundingClientRect();
+            const tier = card.querySelector('.scard__tierbox').getBoundingClientRect();
+            const prof = card.querySelector('.scard__prof')?.getBoundingClientRect();
+            if (!name || !inside(name, bounds)) errors.push('name outside card');
+            if (prof && (!inside(prof, bounds) || (name && prof.right > name.left))) errors.push('profession mark overlaps name or edge');
+            if (!inside(tier, bounds) || tier.top > bounds.top + bounds.height / 4) errors.push('tier mark displaced');
+            if (Math.abs(bounds.bottom - funds.bottom) > 1) errors.push('card and funds use different baselines');
+            const item = card.querySelector('.scard__itemart');
+            const art = card.querySelector('.scard__art');
+            if (item) {
+              const box = item.getBoundingClientRect();
+              if (!inside(box, bounds) || Math.abs(box.width - box.height) > 1 || Math.abs(box.left + box.right - bounds.left - bounds.right) > 1) {
+                errors.push('equipment box is off-centre or out of proportion');
+              }
+            }
+            for (const img of [art, item?.querySelector('img')]) {
+              if (img && getComputedStyle(img).objectFit !== 'contain') errors.push('image does not preserve proportions');
+            }
+          }
+          return errors;
+        });
+        assert.deepEqual(errors, [], `${viewport.width}×${viewport.height}`);
+      }
+    } finally {
+      await page.close();
+    }
   });
 
   /** Boxes of the shop row's parts: the operator / reward cards, the level card, the tools, the funds card. */

@@ -384,6 +384,9 @@ export function regShopCardFaceModel(pack, opts = {}) {
   const bonds = kind === 'chess'
     ? boxAt(boxes, ['root', 'panel_main', 'btn_card', 'group_char', 'bond_list'], card)
     : null;
+  const portrait = kind === 'chess'
+    ? boxAt(boxes, ['root', 'panel_main', 'btn_card', 'group_char', 'root_char', 'char_portrait'], card)
+    : null;
   const part = (path, parent) => boxAt(boxes, path, parent);
   const nameParts = kind === 'item'
     ? {
@@ -454,6 +457,7 @@ export function regShopCardFaceModel(pack, opts = {}) {
     tierBadge: badgeStyle ? { style: badgeStyle, width: badge.w, height: badge.h } : null,
     cost,
     vi,
+    portrait: boxCss(portrait, card),
     namebar: kind === 'chess' && namebar ? boxCss(namebar, card) : null,
     profession: kind === 'chess' && nameParts.icon ? {
       style: boxCss(nameParts.icon, namebar),

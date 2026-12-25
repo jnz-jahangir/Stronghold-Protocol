@@ -230,7 +230,7 @@
   border: 1px solid rgba(55, 229, 202, .28);
 }
 .scard.scard--reg .scard__tierbox {
-  position: absolute; z-index: 5; display: block; pointer-events: none;
+  position: absolute; z-index: 5; left: .05rem; top: .05rem; display: block; pointer-events: none;
   background: none; color: #fff;
 }
 .scard.scard--reg .scard__tierbox .tier { margin: 0; }
@@ -247,35 +247,39 @@
   background-repeat: no-repeat; background-size: 100% 100%;
   color: #06281f; font-size: .14rem; font-weight: 700; line-height: 1; letter-spacing: .08em;
 }
-/* The portrait as the official card (and the covenant card) draws it: three quarters of the card's width from the
-   top edge, the face right of centre, the body running under the name bar and fading out. Percentages keep it on
-   the phone's smaller card. */
+/* The terminal's prefab supplies the default positions, also used while a theme's layout loads. The portrait
+   overhangs the card and fades above the name. */
 .scard.scard--reg .scard__art {
-  left: auto; right: -8%; top: 0;
-  width: 74%; height: auto; max-width: none;
+  left: 34%; right: auto; top: -16%;
+  width: 72%; height: auto; max-width: none;
   aspect-ratio: 1 / 2;
-  object-fit: cover; object-position: 50% 0;
-  -webkit-mask-image: linear-gradient(180deg, #000 46%, transparent 68%);
-  mask-image: linear-gradient(180deg, #000 46%, transparent 68%);
+  object-fit: contain; object-position: 50% 0;
+  -webkit-mask-image: linear-gradient(180deg, #000 54%, transparent 76%);
+  mask-image: linear-gradient(180deg, #000 54%, transparent 76%);
 }
-.scard.scard--reg .scard__itemart { top: .34rem; width: .84rem; height: .84rem; }
+.scard.scard--reg .scard__itemart {
+  z-index: 2; top: 16%; left: 20%; width: 60%; height: auto; aspect-ratio: 1; transform: none;
+}
 .scard.scard--reg .scard__namebar {
   position: absolute; z-index: 4; display: block; margin: 0; min-height: 0;
-  padding: 0; background: transparent;
+  left: 1%; top: 80%; width: 98%; height: 13%; padding: 0; background: transparent;
 }
 .scard.scard--reg .scard__namebar::before { content: none; }
 .scard.scard--reg .scard__plate { position: absolute; inset: 0; display: block; }
 .scard.scard--reg .scard__prof {
-  position: absolute; object-fit: contain; max-width: none; filter: none;
+  position: absolute; left: 2%; top: 0; width: 15%; height: 100%;
+  object-fit: contain; max-width: none; filter: none;
 }
 /* char_name / eqiup_name are TextAnchor MiddleLeft: centred in their box's height; the inner span keeps the ellipsis */
 .scard.scard--reg .scard__name {
   position: absolute; display: flex; align-items: center; overflow: hidden;
-  line-height: 1.15; font-weight: 500; text-shadow: none;
+  left: 18%; top: 0; width: 78%; height: 100%;
+  font-size: .16rem; line-height: 1.15; font-weight: 500; text-shadow: none;
 }
 .scard.scard--reg .scard__nametxt { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .scard.scard--reg .scard__bonds {
   position: absolute; z-index: 3; display: flex; flex-direction: column; align-items: flex-start;
+  left: 5%; top: 42.5%; width: 90%; height: 31%; justify-content: flex-end;
   gap: .005rem; margin: 0; padding: 0; overflow: hidden;
 }
 /* a bond's name and icon share one colour: 卫戍协议终端's bondColor #B7B7B7 by default (the 规程 look is that theme); an
@@ -283,10 +287,8 @@
 .scard.scard--reg .scard__bond { display: flex; align-items: center; min-height: 0; gap: .03rem; font-size: .105rem; line-height: 1.05; white-space: nowrap; color: #B7B7B7; }
 .scard.scard--reg .scard__bond .bglyph { width: .13rem; height: .13rem; flex: none; }
 .scard.scard--reg .scard__class { font-size: .11rem; }
-.scard.scard--reg .scard__prof { width: .14rem; height: .14rem; }
 .scard.scard--reg .scard__idesc { -webkit-line-clamp: 2; font-size: .11rem; }
-.scard.scard--reg .scard__itemart { position: absolute; z-index: 2; top: auto; left: auto; width: auto; height: auto; transform: none; }
-.scard.scard--reg .scard__itemart img { width: 100%; height: 100%; object-fit: contain; }
+.scard.scard--reg .scard__itemart img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
 .scard.scard--reg.scard--item .scard__namebar { z-index: 4; }
 .scard.scard--reg.scard--item .scard__name { color: #fff; }
 .scard.scard--reg.scard--item .scard__idesc { display: none; }
