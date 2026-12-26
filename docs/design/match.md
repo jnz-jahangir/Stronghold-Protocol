@@ -475,6 +475,11 @@ index order, remove obsolete/excess cards and temp deadlines, and grant missing 
 These do not alter the default rules above. See
 [PLUGINS.md](../PLUGINS.md#rule-switches) for limits and assumptions.
 
+`chessPool=personalBondBias` assigns each seat its own solo-capacity operator stock. A card's available copies
+are weighted in the shop by the owner's active bonds and promotion state, with a bonus for three named
+operators when eligible. Named rewards and random recruits use the recipient's stock. See
+[the plugin rule](../PLUGINS.md#rule-switches) for the weights.
+
 ### Opt-in adaptive strategies
 
 [ASSUMED] The registered `adaptive` strategy keeps legacy band picking and procurement and adds map-independent

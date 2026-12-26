@@ -704,6 +704,7 @@ export function makeCtx(m, ps, source, hook, ev = null, preview = null) {
      * bonds are read through the player's data view (a slotted slot: its operator's).
      */
     rollChess: (opts = {}) => {
+      const pool = ps.chessPool ?? m.pool;
       const f = (id) => {
         if (opts.bond) { const c = gd.chess(id); if (!c || !Array.isArray(c.bonds) || !c.bonds.includes(opts.bond)) return false; }
         return typeof opts.filter === 'function' ? !!opts.filter(id) : true;
@@ -715,12 +716,13 @@ export function makeCtx(m, ps, source, hook, ev = null, preview = null) {
         // [ASSUMED] For mixed candidates, use the existing per-tier copy weight; no official weights are published.
         for (const id of new Set(opts.tierExemptChess)) {
           const rec = gd.chess(id);
-          if (rec?.recruitTierExempt !== true || !rec.isHidden || rec.isGolden || rec.isDiy || m.pool.has(id) || m.chessExcluded(rec)) continue;
+          if (rec?.recruitTierExempt !== true || !rec.isHidden || rec.isGolden || rec.isDiy || pool.has(id) || m.chessExcluded(rec)) continue;
           exempt.push([id, { tier: gd.tierOf(id), left: gd.poolCopies(id), tierExempt: true }]);
         }
         if (exempt.length) extra = [...(extra || []), ...exempt];
       }
-      return m.pool.roll(rng, { maxTier: Number.isInteger(opts.maxTier) ? opts.maxTier : 6, tier: Number.isInteger(opts.tier) ? opts.tier : null, filter: f, extra, ignoreCounts: opts.ignoreCounts === true });
+      return pool.roll(rng, { maxTier: Number.isInteger(opts.maxTier) ? opts.maxTier : 6, tier: Number.isInteger(opts.tier) ? opts.tier : null,
+        filter: f, extra, ignoreCounts: opts.ignoreCounts === true, weight: opts.shop === true ? ps.chessDrawWeights?.() : null });
     },
     rollItem: (opts = {}) => rolls.rollItemId(opts),
     /**
@@ -732,6 +734,7 @@ export function makeCtx(m, ps, source, hook, ev = null, preview = null) {
       // a shared-pool draw also takes the player's 自选 stock, its bonds read through the player's view (rollChess)
       extra: typeof ps.diyStockEntries === 'function' ? ps.diyStockEntries() : null, chessOf: (id) => gd.chess(id),
       ...opts,
+      chessPool: ps.chessPool ?? m.pool,
     }),
     /**
      * Run another owned chess's 特质 of `eventType` now (SERVER_GAIN / SERVER_PREP_START / SERVER_PREP_FIN /

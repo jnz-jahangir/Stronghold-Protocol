@@ -6,6 +6,7 @@
 // Installed on Match.prototype by server/match/Match.js (a method container: never instantiated; `this` is the match).
 
 import { buildDeployMap } from '../board.js';
+import { SharedPool } from '../pool.js';
 
 export class MatchInfra {
   /** Run a callback with error isolation, then flush the views. */
@@ -93,6 +94,13 @@ export class MatchInfra {
 
   /** The strategy that plays a bot-controlled seat: its SP_BOT_STRATEGY_SEATS override, else the match's (#816 P1). */
   botFor(ps) { return this.seatBots[ps.seat] ?? this.bot; }
+
+  setChessPool(pool) {
+    this.pool = pool;
+    if (this.personalChessPools) {
+      for (const ps of this.order) ps.personalChessPool = new SharedPool(this.gd, { banned: pool.banned, personal: true });
+    }
+  }
 
   /** All acquisition paths share the regulation ban, including named rewards and grants outside the pool. */
   chessExcluded(rec) {

@@ -341,7 +341,7 @@ function topThreshold(gd, bond) {
 function bondReach(m, ps, bond, owned = null) {
   const gd = ps?.gd || m.gd;
   let n = owned ? owned.counts.get(bond) || 0 : 0;
-  for (const [id, e] of m.pool?.entries || []) {
+  for (const [id, e] of (ps?.chessPool ?? m.pool)?.entries || []) {
     if (!(e.left > 0) || e.tier > BOT_MAX_LEVEL || owned?.bases.has(id)) continue;
     if ((gd.chess(id)?.bonds || []).includes(bond)) n++;
   }
@@ -590,7 +590,7 @@ function bondPoolStats(m, ps, owned) {
   const reach = new Map();
   const supply = new Map();
   const maxTier = Math.min(6, ps.shop.level + 1);
-  for (const [id, e] of m.pool.entries) {
+  for (const [id, e] of (ps.chessPool ?? m.pool).entries) {
     if (!(e.left > 0)) continue;
     const c = m.gd.chess(id);
     if (!c || !Array.isArray(c.bonds)) continue;
@@ -1293,7 +1293,7 @@ function buyScore(m, ps, id, ctx) {
   // 12 for tiers 1–4 (#121: a 歌利亚 bot hoarded a 潘格尼尼 player's low-tier <拉特兰>) — unless the own opening strategy
   // needs that bond too. Humans and bots count equally; one penalty however many teammates; an own merge (MERGE_HIT)
   // or a missing blocker / healer still outweighs it.
-  if (!c.isGolden && !c.diyFor && m.pool.has(base) && c.bonds.some((b) => ctx.mateBonds?.has(b))) s -= c.tier >= 5 ? 18 : 12;
+  if (!m.personalChessPools && !c.isGolden && !c.diyFor && m.pool.has(base) && c.bonds.some((b) => ctx.mateBonds?.has(b))) s -= c.tier >= 5 ? 18 : 12;
   return s + (ctx.policy?.buyBonus(m, ps, id, ctx) || 0);
 }
 
@@ -2226,15 +2226,18 @@ function copyCounts(m, ps) {
  */
 function refreshValue(m, ps, ctx) {
   const L = ps.shop.level;
+  const pool = ps.chessPool ?? m.pool;
+  const weight = ps.chessDrawWeights?.();
+  const stockWeight = (id, entry) => entry.left * (weight ? weight(id) : 1);
   let total = 0;
-  for (const e of m.pool.entries.values()) if (e.left > 0 && e.tier <= L) total += e.left;
+  for (const [id, e] of pool.entries) if (e.left > 0 && e.tier <= L) total += stockWeight(id, e);
   if (!(total > 0)) return 0;
   const slots = m.gd.shopSlots(L).chess;
   let v = 0;
   for (const [b, k] of ctx.copies) {
-    const e = m.pool.entries.get(b);
+    const e = pool.entries.get(b);
     if (!e || e.left <= 0 || e.tier > L) continue;
-    const pShop = 1 - (1 - e.left / total) ** slots;
+    const pShop = 1 - (1 - stockWeight(b, e) / total) ** slots;
     // §37.37: the third copy of an engine pair doubles the engine's layers
     const engine = m.round < m.gd.bossRound && engineFor(m, m.gd.chess(b), ctx.focus);
     if (k + 1 >= mergeNeed(m, b)) v += pShop * (MERGE_HIT + (engine ? 2 * ENGINE_BONUS : 0));
@@ -2244,14 +2247,15 @@ function refreshValue(m, ps, ctx) {
   if (coreGap(m, ctx.focus, ctx.owned, ps)) {
     let miss = 1;
     let bondLeft = 0, missingLeft = 0;
-    for (const [id, e] of m.pool.entries) {
+    for (const [id, e] of pool.entries) {
       if (!(e.left > 0) || e.tier > L) continue;
       const c = m.gd.chess(id);
       if (!c || !(c.bonds || []).includes(ctx.focus)) continue;
-      bondLeft += e.left;
+      const availableWeight = stockWeight(id, e);
+      bondLeft += availableWeight;
       if (ctx.owned.bases.has(id)) continue;
-      missingLeft += e.left;
-      miss *= (1 - e.left / total) ** slots;
+      missingLeft += availableWeight;
+      miss *= (1 - availableWeight / total) ** slots;
     }
     // §37.35: a member the opening strategy puts into this refresh is a missing one at the missing members' share
     const rigged = ctx.focus === bandMain(m, ps) ? bandRefreshGain(m, ps, ctx.focus) : 0;
@@ -2337,7 +2341,8 @@ export function sellJunk(m, ps, policy = null) {
     const base = m.gd.baseIdOf(p.id);
     const copies = c.isGolden ? 0 : ctx.copies.get(base) || 0;
     // a pair whose third copy can still come (the merge's reward is worth it for any pair)
-    const pairLive = copies + 1 >= mergeNeed(m, base) && (m.pool.left(base) > 0 || !m.pool.has(base));
+    const pool = ps.chessPool ?? m.pool;
+    const pairLive = copies + 1 >= mergeNeed(m, base) && (pool.left(base) > 0 || !pool.has(base));
     const coreReady = (c.bonds || []).some((b) => m.gd.bond(b)?.isCore && (ctx.owned.counts.get(b) || 0) >= CORE_KEEP_OWNED);
     // §37.71: a piece the plan sells is junk
     const sold = planSells(m, ps, p.id);
@@ -2416,7 +2421,7 @@ function pagerCarrier(m, ps, h) {
     if (!bonds.includes(h.bond)) continue;
     let all = 0;
     let miss = 0;
-    for (const [id, e] of m.pool.entries) {
+    for (const [id, e] of (ps.chessPool ?? m.pool).entries) {
       if (!(e.left > 0) || e.tier > ps.shop.level) continue;
       const cb = gd.chess(id)?.bonds || [];
       if (!cb.some((b) => bonds.includes(b))) continue;
@@ -2721,12 +2726,15 @@ function pagerRefresh(m, ps) {
   let total = 0;
   let miss = 1;
   const slots = gd.shopSlots(ps.shop.level).chess;
-  for (const [, e] of m.pool.entries) if (e.left > 0 && e.tier <= ps.shop.level) total += e.left;
-  for (const [id, e] of m.pool.entries) {
+  const pool = ps.chessPool ?? m.pool;
+  const weight = ps.chessDrawWeights?.();
+  const stockWeight = (id, entry) => entry.left * (weight ? weight(id) : 1);
+  for (const [id, e] of pool.entries) if (e.left > 0 && e.tier <= ps.shop.level) total += stockWeight(id, e);
+  for (const [id, e] of pool.entries) {
     if (!(e.left > 0) || e.tier > ps.shop.level || h.owned.bases.has(id)) continue;
     if (!(gd.chess(id)?.bonds || []).includes(h.bond)) continue;
     minPrice = Math.min(minPrice, ps.priceOf({ kind: 'chess', id, basePrice: gd.chessPrice(id) }));
-    if (total > 0) miss *= (1 - e.left / total) ** slots;
+    if (total > 0) miss *= (1 - stockWeight(id, e) / total) ** slots;
   }
   if (!Number.isFinite(minPrice) || 1 - miss < PAGER_REFRESH_CHANCE) return false;
   const cost = ps.shop.freeRefreshes > 0 ? 0 : gd.refreshPrice;
@@ -2898,7 +2906,7 @@ export function* buyLoopSteps(m, ps, { fillOnly = false, maxRefreshes = 0, polic
     // 2 / 4 / 6 level-up) come before the level-up spends the funds, while a missing member can still come and be bought
     const bandRefresh = fillOnly && !customPolicy && ctx.focus && ctx.focus === bandMain(m, ps)
       && ps.funds >= refreshCost + minPrice && bandRefreshGain(m, ps, ctx.focus, { sure: true }) >= 1
-      && !!coreGap(m, ctx.focus, ctx.owned, ps) && [...m.pool.entries].some(([id, e]) => e.left > 0 && e.tier <= ps.shop.level
+      && !!coreGap(m, ctx.focus, ctx.owned, ps) && [...(ps.chessPool ?? m.pool).entries].some(([id, e]) => e.left > 0 && e.tier <= ps.shop.level
         && !ctx.owned.bases.has(id) && (m.gd.chess(id)?.bonds || []).includes(ctx.focus));
     if (bandRefresh) {
       if (!tryDo(() => ps.refresh())) return;
@@ -2970,7 +2978,7 @@ export function* planSpendSteps(m, ps) {
     }
     if (planTargetBuy(m, ps)) continue;
     // Official draws require remaining eligible stock. Use effective prices, including free/discounted operators.
-    const eligible = [...m.pool.entries].filter(([, e]) => e.left > 0 && e.tier <= ps.shop.level).map(([id]) => id);
+    const eligible = [...(ps.chessPool ?? m.pool).entries].filter(([, e]) => e.left > 0 && e.tier <= ps.shop.level).map(([id]) => id);
     eligible.push(...(ps.diyRollEntries() || []).map(([id]) => id));
     if (!canFreezeSearch(m, ps, eligible) || !tryDo(() => ps.refresh())) return;
     takeOffers(m, ps);

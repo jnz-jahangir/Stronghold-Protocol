@@ -1463,6 +1463,11 @@ The shared morph pairing/slot policies drive item attachment, bots, invariants a
 Rules-only plugins are gameplay; absent rules adds no match/spec field. [PLUGINS.md](PLUGINS.md#rule-switches) lists
 all assumptions and the workshop-defined limits.
 
+Under `chessPool=personalBondBias`, `PlayerState.chessPool` resolves to that seat's pool. Opening setup,
+setup rerolls and the solo bond group choice initialize it with the same exclusions and solo capacities.
+Shop draws, purchases, rewards and effects use that stock. The shop calculates operator weights from live
+bond activation and all owned chess at refresh time. The match-wide pool provides the common candidate roster.
+
 Validated PREP loadout changes reconcile affected owners' summons in board/hand/temp against the new skill/module
 stock, then recompute owner ranges and refill the hand. [ASSUMED] Valid board cards survive in reading order before
 hand/temp index order; obsolete/excess copies are removed (including temp deadlines), missing copies use the ordinary

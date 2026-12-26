@@ -17,6 +17,9 @@ import { metaBonds } from '../../server/sim/content/support/meta.js';
 import { makeCtx } from '../../server/match/effectsMeta.js';
 import { Lobby } from '../../server/lobby.js';
 import { SessionRegistry } from '../../server/net.js';
+import { getVersionData } from '../../server/data.js';
+import { LOBBY_DEFAULT_VERSION } from '../../shared/versions.js';
+import { collectViolations } from '../../server/match/invariants.js';
 
 function modMatch(t, rules, opts = {}) {
   const f = fixture(t);
@@ -65,6 +68,93 @@ test('a room without rules stays the official match', () => {
   assert.equal(locked.detail, 'equipped items are locked');
   assert.equal(p.items[0].uid, item.uid);
   h.m.dispose();
+});
+
+const personalDraws = { chessPool: 'personalBondBias' };
+
+test('personal pools isolate purchasing, recruitment, promotion and selling between teammates', (t) => {
+  const h = modMatch(t, personalDraws, { mode: 'coop', humans: 2 }).start().toPrep(1);
+  const { m } = h;
+  t.after(() => m.dispose());
+  const first = h.ps('p_0'), second = h.ps('p_1');
+  const id = [...first.chessPool.entries.keys()].find(id => m.gd.tierOf(id) === 1 && m.gd.mergeCount(id) === 3);
+  assert.ok(id);
+  const cap = m.gd.poolCopies(id, { personal: true });
+  assert.notEqual(first.chessPool, second.chessPool);
+  assert.equal(first.chessPool.left(id), cap);
+  assert.equal(second.chessPool.left(id), cap);
+  first.funds = 100;
+  for (let copy = 0; copy < cap; copy++) {
+    first.shop.slots[0] = { kind: 'chess', id, basePrice: 1, sold: false };
+    ok(m.handle(first.playerId, { t: 'g.buy', slot: 0 }));
+  }
+  assert.equal(first.chessPool.left(id), 0);
+  assert.equal(second.chessPool.left(id), cap);
+  const roll = ps => makeCtx(m, ps, {}, 'onGain').rollChess({ filter: candidate => candidate === id });
+  assert.equal(roll(first), null);
+  assert.equal(roll(second), id);
+  const elite = first.hand.find(piece => piece?.id === m.gd.goldenIdOf(id));
+  assert.ok(elite);
+  ok(m.handle(first.playerId, { t: 'g.sell', uid: elite.uid }));
+  assert.equal(first.chessPool.left(id), m.gd.goldenCopies);
+  assert.equal(second.chessPool.left(id), cap);
+  assert.deepEqual(collectViolations(m), []);
+});
+
+test('shop weights stack by active bond and promotion progress, then reset for an owned elite', (t) => {
+  const data = getVersionData(LOBBY_DEFAULT_VERSION);
+  const h = makeMatch({ mode: 'coop', humans: 2, data, seed: 1, fake: true, rules: personalDraws });
+  const { m } = h;
+  t.after(() => m.dispose());
+  const first = h.ps('p_0'), second = h.ps('p_1');
+  const favored = ['char_171_bldsk', 'char_4179_monstr', 'char_1037_amiya3'];
+  const visible = m.gd.visibleChess.map(id => m.gd.chess(id));
+  for (const charId of favored) {
+    const rec = visible.find(rec => rec.charId === charId);
+    assert.ok(rec, charId);
+    assert.equal(first.chessDrawWeights()(rec.chessId), 120, charId);
+  }
+
+  const rec = [...first.chessPool.entries.keys()].map(id => m.gd.chess(id)).find(rec => {
+    const bonds = rec.bonds.filter(id => !m.gd.modeInactiveBonds.has(id));
+    return !favored.includes(rec.charId) && rec.upgradeNum === 3
+      && bonds.some(id => m.gd.bond(id).isCore) && bonds.some(id => !m.gd.bond(id).isCore);
+  });
+  assert.ok(rec);
+  const id = rec.chessId;
+  const core = rec.bonds.find(id => m.gd.bond(id).isCore && !m.gd.modeInactiveBonds.has(id));
+  const addon = rec.bonds.find(id => !m.gd.bond(id).isCore && !m.gd.modeInactiveBonds.has(id));
+  first.bondCountBonus[core] = m.gd.bond(core).thresholds[0];
+  assert.equal(first.chessDrawWeights()(id), 130);
+  first.bondCountBonus[addon] = m.gd.bond(addon).thresholds[0];
+  assert.equal(first.chessDrawWeights()(id), 150);
+  assert.equal(second.chessDrawWeights()(id), 100);
+  first.acquireChess(id, { silent: true });
+  first.acquireChess(id, { silent: true });
+  assert.equal(first.chessDrawWeights()(id), 180);
+  const elite = first.acquireChess(id, { silent: true });
+  assert.equal(elite.id, m.gd.goldenIdOf(id));
+  assert.equal(first.chessDrawWeights()(id), 100);
+});
+
+test('ordinary shop slots sample their weighted stock and omit sold-out or higher-tier cards', (t) => {
+  const h = modMatch(t, personalDraws, { mode: 'coop', humans: 2 });
+  const { m } = h;
+  t.after(() => m.dispose());
+  const ps = h.ps('p_0');
+  const entries = ps.chessPool.entries;
+  const [plain, other] = [...entries.keys()].filter(id => m.gd.tierOf(id) === 1);
+  const favored = [...entries.keys()].find(id => m.gd.chess(id).charId === 'char_171_bldsk');
+  assert.ok(favored);
+  entries.clear();
+  for (const [id, left, tier] of [[plain, 1, 1], [favored, 1, 4], [other, 0, 1]]) entries.set(id, { left, tier });
+  m.rngShop = () => 0.47;
+  ps.shop.level = 4;
+  assert.equal(ps._rollChessSlot().id, favored, '100 / (100 + 120) is below the draw');
+  ps.shop.level = 1;
+  assert.equal(ps._rollChessSlot().id, plain);
+  entries.get(plain).left = 0;
+  assert.equal(ps._rollChessSlot(), null);
 });
 
 test('shopBias bondBias draws the active bond when that tier has one, and matches official when none is active', (t) => {

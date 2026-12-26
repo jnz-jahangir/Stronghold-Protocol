@@ -985,6 +985,12 @@
             "official",
             "allow"
           ]
+        },
+        "chessPool": {
+          "enum": [
+            "official",
+            "personalBondBias"
+          ]
         }
       }
     },

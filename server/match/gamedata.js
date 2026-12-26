@@ -341,7 +341,7 @@ export class GameData {
    * Copies of a base chess in the shared pool — and, for a DIY slot, of a slotted 自选 piece in its player's own stock
    * (player/diy.js buildDiyStock).
    */
-  poolCopies(baseId) {
+  poolCopies(baseId, { personal = false } = {}) {
     const ov = this.economy.poolCopiesOverrides;
     const tier = this.tierOf(baseId);
     const pc = this.economy.poolCopies;
@@ -350,7 +350,7 @@ export class GameData {
     // Co-op doubles the single-player counts: the measured shared pool (shared by the whole team, independent of team
     // size) and each player's private 自选 stock alike — the maintainer's decision of 2026-10-15 (GitHub #650): with
     // the shared pool doubled and the 自选 stock not, a 自选 operator was diluted in the copy-weighted rolls.
-    const multiplier = this.isSolo ? 1 : posIntOr(this.economy.coopPoolMultiplier, 1);
+    const multiplier = this.isSolo || personal ? 1 : posIntOr(this.economy.coopPoolMultiplier, 1);
     return base * multiplier;
   }
 

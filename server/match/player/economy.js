@@ -11,6 +11,10 @@ import { computeBonds } from '../bondsMeta.js';
 import { OK, fail } from './common.js';
 import { syncCommand } from '../bandCommands.js';
 
+const FAVORED_OPERATORS = new Set([
+  'char_171_bldsk', 'char_4179_monstr', 'char_002_amiya', 'char_1001_amiya2', 'char_1037_amiya3',
+]);
+
 export class PlayerEconomy {
   addFunds(n, { reason = '' } = {}) {
     if (!Number.isFinite(n) || n === 0) return 0;
@@ -68,9 +72,33 @@ export class PlayerEconomy {
     return Number.isFinite(p) ? Math.max(0, Math.round(p)) : slot.basePrice;
   }
 
-  _rollChessSlot() {
+  chessDrawWeights() {
+    if (!this.m.personalChessPools) return null;
+    const bonds = computeBonds(this.gd, this);
+    const bondWeights = new Map(Object.keys(bonds).filter(id => bonds[id].active)
+      .map(id => [id, this.gd.bond(id).isCore ? 30 : 20]));
+    const elite = new Set();
+    const copies = new Map();
+    for (const { piece } of this._chessLocations()) {
+      const base = this.gd.baseIdOf(piece.id);
+      if (this.gd.isGolden(piece.id)) elite.add(base);
+      else copies.set(base, (copies.get(base) || 0) + 1);
+    }
+    return id => {
+      const base = this.gd.baseIdOf(id);
+      if (elite.has(base)) return 100;
+      const rec = this.gd.chess(id);
+      let weight = 100;
+      for (const bond of new Set(rec?.bonds || [])) weight += bondWeights.get(bond) || 0;
+      if (FAVORED_OPERATORS.has(rec?.charId)) weight += 20;
+      if (copies.has(base) && copies.get(base) + 1 === this.gd.mergeCount(base) && this.gd.goldenIdOf(base)) weight += 30;
+      return weight;
+    };
+  }
+
+  _rollChessSlot(weight = this.chessDrawWeights()) {
     // the slotted 自选 pieces join the draw once the 调度中心 reaches their slot's level (player/diy.js diyRollEntries)
-    const id = this.m.pool.roll(this.m.rngShop, { maxTier: this.shop.level, extra: this.diyRollEntries() });
+    const id = this.chessPool.roll(this.m.rngShop, { maxTier: this.shop.level, extra: this.diyRollEntries(), weight });
     return id ? { kind: 'chess', id, basePrice: this.gd.chessPrice(id), frozen: false, sold: false } : null;
   }
 
@@ -84,7 +112,7 @@ export class PlayerEconomy {
       bias = new Set();
       for (const [id, st] of Object.entries(bonds)) if (st && st.active) bias.add(id);
     }
-    const id = this.m.pool.rollItem(this.m.rngShop, this.shop.level, this.m.itemPool, bias);
+    const id = this.chessPool.rollItem(this.m.rngShop, this.shop.level, this.m.itemPool, bias);
     return id ? { kind: 'item', id, basePrice: this.gd.itemPrice(id), frozen: false, sold: false } : null;
   }
 
@@ -111,15 +139,16 @@ export class PlayerEconomy {
     // frozen slots keep their position; sold / empty / unfrozen positions are rerolled
     const slots = [];
     const fresh = new Set();
+    const weight = this.chessDrawWeights();
     for (let i = 0; i < nChess; i++) {
       const kept = keep(oldChess[i], 'chess');
       if (kept) slots.push(kept);
-      else { slots.push(this._rollChessSlot()); fresh.add(i); }
+      else { slots.push(this._rollChessSlot(weight)); fresh.add(i); }
     }
     for (let i = 0; i < nItem; i++) slots.push(keep(oldItems[i], 'item') ?? this._rollItemSlot());
     this.shop.slots = slots;
     this.shop.layout = { chess: nChess, item: nItem };
-    const special = skipBondRefresh ? false : this._applyBondRefresh(fresh, nChess);
+    const special = skipBondRefresh ? false : this._applyBondRefresh(fresh, nChess, weight);
     for (const s of slots) if (s) s.frozen = this.shop.frozen;
     // Every real roll is a new shop row: the client's slots panel plays its refresh animation only when
     // this sequence changes (C# AutoChessStylizedShopSlotsPanel.Render). `specialRefresh` is this roll's
@@ -141,7 +170,7 @@ export class PlayerEconomy {
    * (a 指挥 refresh [ASSUMED]: the shown row is the command's picks). Frozen kept slots are not replaced.
    * @returns {boolean} true when a charge was consumed (this roll is a special refresh)
    */
-  _applyBondRefresh(fresh, nChess) {
+  _applyBondRefresh(fresh, nChess, weight) {
     const jobs = this.shop.bondRefresh;
     if (!Array.isArray(jobs) || !jobs.length) return false;
     const job = jobs.shift();
@@ -161,13 +190,14 @@ export class PlayerEconomy {
       const cur = this.shop.slots[i];
       if (cur && cur.frozen) continue;
       if (hasBond(cur)) continue;
-      const id = this.m.pool.roll(this.m.rngShop, {
+      const id = this.chessPool.roll(this.m.rngShop, {
         maxTier: this.shop.level,
         filter: (cid) => {
           const rec = this.gd.chess(cid);
           return !!(rec && Array.isArray(rec.bonds) && rec.bonds.includes(job.bond));
         },
         extra: this.diyRollEntries(),
+        weight,
       });
       if (!id) continue;
       this.shop.slots[i] = { kind: 'chess', id, basePrice: this.gd.chessPrice(id), frozen: false, sold: false };

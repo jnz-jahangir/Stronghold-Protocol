@@ -144,6 +144,8 @@ import { PlayerDiy, DiyStock } from './player/diy.js';
 import { PlayerCommands } from './player/commands.js';
 
 export class PlayerState {
+  get chessPool() { return this.personalChessPool || this.m.pool; }
+
   /**
    * @param {import('./Match.js').Match} m owning match
    * @param {{ seat: number, playerId: string, name: string, isBot: boolean, connected: boolean, loadout?: any, notOwned?: any, diy?: any, skins?: any }} seat

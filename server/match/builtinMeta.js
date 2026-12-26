@@ -51,9 +51,9 @@ function toastNothing(ctx, ev, chessName = null) {
 }
 
 /** random chess sharing at least one bond with `bonds`, tier ≤ maxTier */
-function rollSameBond(ctx, bonds, maxTier, exclude = null) {
+function rollSameBond(ctx, bonds, maxTier, exclude = null, shop = false) {
   const set = new Set(bonds);
-  return ctx.rollChess({ maxTier, filter: (id) => { const c = ctx.gd.chess(id); return !!(c && Array.isArray(c.bonds) && c.bonds.some((b) => set.has(b))) && !(exclude && exclude.includes(id)); } });
+  return ctx.rollChess({ maxTier, shop, filter: (id) => { const c = ctx.gd.chess(id); return !!(c && Array.isArray(c.bonds) && c.bonds.some((b) => set.has(b))) && !(exclude && exclude.includes(id)); } });
 }
 
 /** 信标: the living teammate (not the caller) with the most members of `bonds` ("相应盟约人数最多"), ties at random; null without one. */
@@ -245,7 +245,7 @@ const ITEM_HANDLERS = {
       const bonds = ctx.pieceBonds(ev.target.uid);
       // [ASSUMED] Special refresh replaces every slot, including frozen equipment slots; it is not a manual refresh.
       for (let i = 0; i < ctx.shopSlots().length; i++) {
-        const id = rollSameBond(ctx, bonds, ctx.shopLevel());
+        const id = rollSameBond(ctx, bonds, ctx.shopLevel(), null, true);
         ctx.setShopSlot(i, id ? { kind: 'chess', id } : null);
       }
     },
@@ -453,9 +453,9 @@ const ITEM_HANDLERS = {
           ctx.setShopSlot(i, id ? { kind: 'item', id } : null);
           continue;
         }
-        let id = first ? ctx.rollChess({ maxTier, bond: first, filter: (x) => !used.includes(x) }) : null;
-        if (!id) id = ctx.rollChess({ maxTier, filter: (x) => !used.includes(x) });
-        if (!id) id = ctx.rollChess({ maxTier });
+        let id = first ? ctx.rollChess({ maxTier, bond: first, filter: (x) => !used.includes(x), shop: true }) : null;
+        if (!id) id = ctx.rollChess({ maxTier, filter: (x) => !used.includes(x), shop: true });
+        if (!id) id = ctx.rollChess({ maxTier, shop: true });
         if (id) used.push(id);
         ctx.setShopSlot(i, id ? { kind: 'chess', id } : null);
       }

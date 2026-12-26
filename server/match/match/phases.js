@@ -96,7 +96,7 @@ export class MatchPhases {
     const stocks = this.order.map(p => p.buildDiyStock(off));
     this.disabledBonds = drawn;
     this.bannedChess = banned;
-    this.pool = pool;
+    this.setChessPool(pool);
     choice.picked = idx;
     for (const [i, p] of this.order.entries()) {
       p.diyStock = stocks[i].stock;

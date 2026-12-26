@@ -552,9 +552,7 @@ async function main() {
   let nodeInfo = { version: '（未打包，目标机器需自备 Node 22+）', bytes: 0 };
   if (o.node) {
     console.log(`  · 准备便携版 Node ${nodeVersion}…`);
-    await fsp.mkdir(nodeDir, { recursive: true });
-    const zipPath = await ensureNodeZip(nodeVersion, nodeHash);
-    nodeInfo = await extractPortableNode(nodeDir, nodeVersion, zipPath);
+    nodeInfo = await installBundledNode(nodeDir, nodeVersion, nodeHash);
     console.log(`    完成：Node ${nodeInfo.version} / ${MB(nodeInfo.bytes)} + LICENSE`);
   }
 
@@ -581,6 +579,12 @@ async function main() {
 // 作为脚本运行时才打包（被 import 时只导出纯函数，方便测试）。
 // 用 realpath 比较：路径经过符号链接（macOS 的 /tmp、Windows 的 8.3 短名）时 argv[1] 与 import.meta.url
 // 的字面量不同，直接比 URL 会让脚本什么都不做就退出。
+export async function installBundledNode(directory, version = NODE_PIN.version, sha256 = NODE_PIN.sha256) {
+  await fsp.mkdir(directory, { recursive: true });
+  const zipPath = await ensureNodeZip(version, sha256);
+  return extractPortableNode(directory, version, zipPath);
+}
+
 function isMain() {
   try {
     return !!process.argv[1] && fs.realpathSync(process.argv[1]) === fs.realpathSync(fileURLToPath(import.meta.url));

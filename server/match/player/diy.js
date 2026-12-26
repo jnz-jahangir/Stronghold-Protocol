@@ -219,7 +219,7 @@ export class PlayerDiy {
       if (gd.bondsExclude(rec, off)) { banned.push(slotId); continue; }
       // 选择自编 has not confirmed this slot (or confirmed a different set): it is not banned, just absent.
       if (limits && (!bring || !bring.has(slotId))) continue;
-      const cap = gd.poolCopies(slotId);
+      const cap = gd.poolCopies(slotId, { personal: this.m.personalChessPools });
       if (!(cap > 0)) continue;
       stock.entries.set(slotId, { cap, left: cap, tier: gd.tierOf(slotId), shopLevel: slot.shopLevel });
     }
@@ -282,7 +282,7 @@ export class PlayerDiy {
 
   /** The copy accounting of base chess `baseId` for this player: its own stock for a slotted DIY slot, else the shared pool. */
   poolOf(baseId) {
-    return this.diyStock && this.diyStock.has(baseId) ? this.diyStock : this.m.pool;
+    return this.diyStock && this.diyStock.has(baseId) ? this.diyStock : this.chessPool;
   }
 
   /**

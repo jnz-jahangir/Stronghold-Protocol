@@ -19,7 +19,7 @@ This project does not host plugins and does not run a market. A catalogue (`sche
 The 0.3.1 effects surfaces (`record.operator.fx`, `overlay.fx.*`, `dsl.fx.plugin`) are presentation extensions
 compiled by the plugin loader. See [PLUGINS.md §9](PLUGINS.md#operator-effects-031) for their schemas, limits and
 fallbacks. They do not change the sim event protocol or the identity of content which does not use them.
-Since 0.3.1, stable `manifest.field.rules` and `rule.*` rows expose the four closed rule switches in
+Stable `manifest.field.rules` and `rule.*` rows expose the closed rule switches in
 `RULE_SWITCHES` (shared/plugins/rules.js). Only gameplay classes may declare them. Declared options enter the
 content identity; conflicting options return `PLUGIN_RULE_CONFLICT`. The full semantics, defaults, and assumptions
 are in [PLUGINS.md](PLUGINS.md#rule-switches). `g.unequip { itemUid }` is a server-checked game intent, available only
@@ -115,6 +115,7 @@ replacement. No route or frozen plugin grammar member is added; the stable surfa
 | `rule.prepLoadout` | stable | 0.3.1 | `shared/plugins/rules.js#RULE_SWITCHES` |
 | `rule.morphPairing` | stable | 0.3.1 | `shared/plugins/rules.js#RULE_SWITCHES` |
 | `rule.unequip` | stable | 0.3.1 | `shared/plugins/rules.js#RULE_SWITCHES` |
+| `rule.chessPool` | stable | 0.4.2 | `shared/plugins/rules.js#RULE_SWITCHES` |
 | `permission.assets.override` | stable | 0.3.0 | `shared/plugins/manifest.js#PERMISSIONS` |
 | `permission.assets.add` | stable | 0.3.0 | `shared/plugins/manifest.js#PERMISSIONS` |
 | `permission.theme` | stable | 0.3.0 | `shared/plugins/manifest.js#PERMISSIONS` |

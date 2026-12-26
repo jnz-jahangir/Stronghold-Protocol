@@ -719,6 +719,15 @@ The match host takes rules from the verified content set, overriding any per-mat
 | `prepLoadout` | `locked` | `prep`: existing `room.loadout { entries, ops? }` also works during PREP before this seat is ready. Each submission overlays only named operators. Named defaults reset them; omitted operators retain their choices. INFO_CHECK remains a full replacement independent of ready. The prep HUD opens 干员调配 and closes it on ready or phase exit. [ASSUMED] `ops` uses the same merge semantics. |
 | `morphPairing` | `official` | `plus`: a morph (`canGiveBond`) is required; only the leftmost other item with a valid `giveBondId` grants a bond. The morph takes no equipment slot, at most one morph per operator; two ordinary slots remain. Replacing an item never destroys the morph. The same helper drives prep/effects, combat and client bond displays. |
 | `unequip` | `official` | `allow`: `g.unequip { itemUid }` moves an equipped item into the rightmost free hand slot, else a free temporary slot. Both full: atomic `HAND_FULL`, retaining the original equipment order. Same uid and stock, no content hook; bots never unequip. |
+| `chessPool` | `official` | `personalBondBias`: each seat has its own operator pool with solo capacities, including DIY. Shop operator rolls use the weights below. |
+
+`personalBondBias` starts with the available copies of each eligible card. Its shop weight per copy is
+100 plus 30 per matching active main bond, 20 per matching active secondary bond, 20 for Warfarin,
+Mon3tr or Amiya when that variant is eligible, and 30 if one more copy completes a merge. Holding the
+elite form of the same card sets its weight back to 100. Board, hand and all overflow slots count.
+The odds use each card's share of the total weight. Existing tier, ban and special-refresh candidate filters apply.
+Random rewards and recruits read the recipient's stock with their original weighting. Equipment stock is shared,
+and the shop's equipment tier uses the seat's unweighted operator stock.
 
 The workshop defines both halves of morphPairing precisely, so the slot policy is implemented too. [ASSUMED]
 requesting the morph as a replacement falls back to the leftmost occupying item; a second morph returns BAD_TARGET.
@@ -1841,7 +1850,7 @@ lacks). The table below is generated from it (`node tools/plugin.mjs errors --wr
 | The room will not switch it on; the panel says why | `PLUGIN_DEPENDENCY` | A plugin it requires is missing or out of its version range, or the load-order hints of some plugins form a cycle | Install the plugins its "requires" names (within their ranges), or remove the loadAfter / loadBefore entries that point at each other. |
 | The room will not switch it on; the panel says why | `PLUGIN_CONFLICT` | The chosen plugins conflict with each other | Switch one of them off; a plugin's "conflicts" says which ones it cannot be used with. |
 | The room will not switch it on; the panel says why | `PLUGIN_RULE_CONFLICT` | Two plugins set the same rule switch to different options ({path}) | Keep only one of the plugins, or make them choose the same option. |
-| The plugin is not listed (skipped); the start log and check say why | `PLUGIN_RULES` | The manifest rules are wrong: an unknown switch or option, or this plugin class cannot declare rules | rules may name only shopBias, prepLoadout, morphPairing and unequip, each with its two options; only content, script and trusted plugins may declare them. |
+| The plugin is not listed (skipped); the start log and check say why | `PLUGIN_RULES` | The manifest rules are wrong: an unknown switch or option, or this plugin class cannot declare rules | rules may name only shopBias, prepLoadout, morphPairing, unequip and chessPool, each with its two options; only content, script and trusted plugins may declare them. |
 | The room will not switch it on; the panel says why | `PLUGIN_LIMIT` | Over this server's limit: {detail} | Switch on fewer plugins, or make them smaller (compress pictures and sounds, remove unused files, fewer whole-record references). |
 | The room will not switch it on; the panel says why | `PLUGIN_INCOMPATIBLE` | That gameplay plugin is not made for this server's game version (or its plugin API) | Use a version of the plugin made for this game version (its "app" says which), or ask its author for an update. |
 | The room will not switch it on; the panel says why | `PLUGIN_BUSY` | This server already runs as many plugin sets at once as it allows | Try again later, or pick the same plugins as a room already using some; the server owner can raise maxSets in plugins/config.json. |
@@ -2145,7 +2154,7 @@ Modules (`statsBase`, `traitBase`, `talentsBase`), new garrisons and bonds remai
 
 ### Mapping
 
-Forge `behaviour: [{ switch, option? }]` maps to the four [rule switches](#rule-switches). Omitting `option`
+Forge `behaviour: [{ switch, option? }]` maps to the [rule switches](#rule-switches). Omitting `option`
 declares that switch's default (WORKSHOP §1.22–§1.23); the declaration is retained in the content hash and conflicts
 with a different option. Explicit null, non-string or unknown options remain invalid. A valid declaration
 implies gameplay (`combat: true` is not required on input) and produces a content plugin even with no other data.

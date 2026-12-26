@@ -99,7 +99,7 @@ export function commandPlan(ps, skill, target, ctx) {
           : b.key === 'skill_refresh_shop_bond_char' ? { bond: p.bond, maxTier: ps.shop.level }
           : { maxTier: ps.shop.level, filter: id => boardIds.has(ps.gd.baseIdOf(id)) };
         const count = p.count ?? ps.gd.shopSlots(ps.shop.level).chess, ids = [];
-        for (let i = 0; i < count; i++) { const id = ctx.rollChess(opts); if (id) ids.push(id); }
+        for (let i = 0; i < count; i++) { const id = ctx.rollChess({ ...opts, shop: true }); if (id) ids.push(id); }
         if (b.key === 'skill_refresh_shop_high_tier' && ids.length < count) return null;
         return { apply: () => {
           // [ASSUMED] Not a manual refresh (no onRefresh, so 佩佩's markSpecialRefresh does not run) and not a
@@ -121,7 +121,7 @@ export function commandPlan(ps, skill, target, ctx) {
       case 'skill_layer_limit_grow_round':
         return { apply: () => mark(ps, { uid: piece.uid, layerCapBonus: ps.m.round }) };
       case 'skill_remove_gain_bond_char': {
-        const id = ctx.rollChess({ bond: p.bond, maxTier: ps.gd.tierOf(p.in_shop ? slot.id : piece.id) });
+        const id = ctx.rollChess({ bond: p.bond, maxTier: ps.gd.tierOf(p.in_shop ? slot.id : piece.id), shop: p.in_shop });
         return id ? { apply: () => {
           if (p.in_shop) replace(ps, ctx, target.slot, id);
           else ps.transformChess(piece, id);
