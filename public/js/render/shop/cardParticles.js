@@ -768,6 +768,7 @@ function normalizeNodes(nodes) {
 export function createSimulation(systems) {
 
   const emitters = new Map();
+  const nodeMatches = new WeakMap();
   let unitPx = 1;
   const keyOf = (system, nodePath) => `${system.key}@${nodePath}`;
 
@@ -846,7 +847,12 @@ export function createSimulation(systems) {
   const has = (node) => {
     const path = nodePathOf(node);
     if (path == null) return false;
-    return systems.some((system) => system.canEmit && matchNode(system, { path }) >= 0);
+    const object = typeof node === 'object';
+    const cached = object ? nodeMatches.get(node) : null;
+    if (cached?.path === path) return cached.matches;
+    const matches = systems.some((system) => system.canEmit && matchNode(system, path) >= 0);
+    if (object) nodeMatches.set(node, { path, matches });
+    return matches;
   };
 
   const aliveCount = () => {

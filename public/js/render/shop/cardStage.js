@@ -821,14 +821,13 @@ export function create(canvas, card, view, options = {}) {
     stats.external = null;
     stats.externalError = null;
 
+    const particleRects = particleRenderer ? new Map() : null;
     if (particleRenderer) {
-
-      const rects = new Map();
       for (const rec of view.order()) {
         if (!rec.active) continue;
         if (!particleRenderer.has(rec.node)) continue;
         const shift = rec.delta || { x: 0, y: 0 };
-        rects.set(rec.node, {
+        particleRects.set(rec.node, {
           node: rec.node,
           x: (rec.abs.x + shift.x) * unitPx + padPx.left,
           y: (rec.abs.y + shift.y) * unitPx + padPx.top,
@@ -855,7 +854,7 @@ export function create(canvas, card, view, options = {}) {
         particleDt = Math.max(0, Math.min(0.1, Number(dt) || 0));
         particleSim += particleDt;
       }
-      try { particleRenderer.advance(particleDt, rects, unitPx); } catch {  }
+      try { particleRenderer.advance(particleDt, particleRects, unitPx); } catch {  }
     }
 
     let orderIndex = -1;
@@ -875,7 +874,7 @@ export function create(canvas, card, view, options = {}) {
         }
       }
 
-      if (particleRenderer && !skipParticleDraw && particleRenderer.has(node)) {
+      if (particleRenderer && !skipParticleDraw && particleRects.has(node)) {
         gl.disable(gl.SCISSOR_TEST);
         gl.disable(gl.STENCIL_TEST);
         gl.colorMask(true, true, true, true);

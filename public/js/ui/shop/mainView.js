@@ -118,7 +118,6 @@ export class AutoChessBattleShopMainView {
       this.lastRenderKey = key;
       this.lastCtrlKey = ctrl;
 
-      const shown = !!model.show;
       const ran = this._RenderShopMainPanels(model);
       if (ran) {
         // Any render re-applies widget actives; drop the snapshot captured before it so the next paint
@@ -129,7 +128,6 @@ export class AutoChessBattleShopMainView {
       } else {
         this.scene.dirty = false;
       }
-      void shown;
     } else if (ctrl !== this.lastCtrlKey) {
       // Only a ctrl input changed (the painted refresh gate, or the folded reward pill). Repaint the ctrl,
       // never slots: a full panel render here would restart the refresh animation and flash the cards (the
@@ -151,7 +149,6 @@ export class AutoChessBattleShopMainView {
       });
     }
     if (paint) this.scene.paint({ clips: this.scene.motion.clipTracks() });
-    return this.metrics();
   }
 
   metrics() {

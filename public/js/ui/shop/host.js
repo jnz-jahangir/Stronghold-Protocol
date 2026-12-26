@@ -623,6 +623,9 @@ export async function createShopHost(opts = {}) {
     scene.model = model;
     syncAria(model);
     mainView.UpdateView(model, { paint: false });
+    for (const entry of controlEls.values()) {
+      applyControlState(entry.el, entry.button, controlReason(entry.spec.event));
+    }
     if (paint) needsPaint = true;
     return model;
   }
@@ -640,12 +643,16 @@ export async function createShopHost(opts = {}) {
     const cards = (model && Array.isArray(model.slots)) ? model.slots : [];
     const marks = (view && Array.isArray(view.cardMarks)) ? view.cardMarks : [];
     for (const [index, el] of cardEls) {
-      const card = cards[index];
-      el.setAttribute('aria-label', cardAriaLabel(card, model, marks[index]));
-      if (card && card.armed) el.setAttribute('aria-pressed', 'true');
-      else el.removeAttribute('aria-pressed');
-      el.setAttribute('aria-disabled', cardBlocked(card, model) ? 'true' : 'false');
+      syncCardState(el, cards[index], model, marks[index]);
     }
+  }
+
+  function syncCardState(el, card, model, marks) {
+    el.setAttribute('aria-label', cardAriaLabel(card, model, marks));
+    if (card && card.armed) el.setAttribute('aria-pressed', 'true');
+    else el.removeAttribute('aria-pressed');
+    el.setAttribute('aria-disabled', cardBlocked(card, model) ? 'true' : 'false');
+    syncCardMarks(el, filterMarks(marks));
   }
 
   /** `view.controls` carries a block reason per control hotspot; absent (dev page, old callers) = no gating. */
@@ -656,40 +663,45 @@ export async function createShopHost(opts = {}) {
     return typeof reason === 'string' && reason ? reason : null;
   }
 
-  /**
-   * Apply the current block reason + the reward hotspot's visibility to one control element. Visibility needs
-   * both the view flag and a painted box: a reward the view keeps but the frame does not show (an inactive
-   * node) must leave no hidden-but-focusable 0×0 button behind.
-   */
-  function syncControlState(entry, box) {
-    if (entry.spec.event === 'reward') entry.el.hidden = !controlHotspotVisible(entry.spec, view, box);
-    applyControlState(entry.el, entry.button, controlReason(entry.spec.event));
-  }
-
   function visibleBox(box) {
     if (!box || !box.shown || !(Number(box.alpha) > 0.01)) return null;
     return box;
   }
 
-  function boxFor(path) {
-    let box = null;
-    for (const [key, candidate] of scene.frame.boxes) {
-      if (key === path || key.endsWith(`/${path}`)) { box = candidate; break; }
+  let indexedBoxes = null;
+  const controlBoxes = new Map();
+  function indexControlBoxes(boxes) {
+    if (boxes === indexedBoxes) return;
+    indexedBoxes = boxes;
+    controlBoxes.clear();
+    for (const spec of CONTROL_HOTSPOTS) {
+      controlBoxes.set(spec.key, spec.paths.map((path) => {
+        const suffix = `/${path}`;
+        for (const [key, box] of boxes) if (key === path || key.endsWith(suffix)) return box;
+        return null;
+      }).filter(Boolean));
     }
-    return visibleBox(box);
   }
 
+  const placedBoxes = new WeakMap();
   function place(el, box) {
     if (!box) { el.hidden = true; return; }
     const unit = scene.unitCss || 1;
+    const left = box.x * unit;
+    const top = box.y * unit;
+    const width = box.w * unit;
+    const height = box.h * unit;
     el.hidden = false;
-    el.style.left = `${box.x * unit}px`;
-    el.style.top = `${box.y * unit}px`;
-    el.style.width = `${box.w * unit}px`;
-    el.style.height = `${box.h * unit}px`;
+    const prev = placedBoxes.get(el);
+    if (prev && prev.left === left && prev.top === top && prev.width === width && prev.height === height) return;
+    placedBoxes.set(el, { left, top, width, height });
+    el.style.left = `${left}px`;
+    el.style.top = `${top}px`;
+    el.style.width = `${width}px`;
+    el.style.height = `${height}px`;
     // The card mark overlay sizes its text from the card box (game-shop-canvas.css).
-    el.style.setProperty('--card-w', `${box.w * unit}px`);
-    el.style.setProperty('--card-h', `${box.h * unit}px`);
+    el.style.setProperty('--card-w', `${width}px`);
+    el.style.setProperty('--card-h', `${height}px`);
   }
 
   const controlEls = new Map();
@@ -717,18 +729,24 @@ export async function createShopHost(opts = {}) {
   const cardEls = new Map();
   const gameShop = container.classList.contains('shop-webgl--game');
   const gm = gameShop ? container.closest('.gm') : null;
+  const corner = gameShop ? gm?.querySelector('.gm__corner') : null;
   const baseDpr = options.dpr != null ? Number(options.dpr) : Math.min(2, (typeof devicePixelRatio === 'number' ? devicePixelRatio : 1));
   let fitKey = '';
 
   function fitGameShop() {
     if (!gameShop) return;
-    const visible = [...hotspots.children].filter((el) => !el.hidden);
-    if (!visible.length) return;
-    const left = Math.min(...visible.map((el) => parseFloat(el.style.left)));
-    const top = Math.min(...visible.map((el) => parseFloat(el.style.top)));
+    let left = Infinity;
+    let top = Infinity;
+    for (const el of hotspots.children) {
+      if (el.hidden) continue;
+      const box = placedBoxes.get(el);
+      if (!box) continue;
+      left = Math.min(left, box.left);
+      top = Math.min(top, box.top);
+    }
+    if (left === Infinity) return;
     const width = parseFloat(canvas.style.width);
     const height = parseFloat(canvas.style.height);
-    const corner = document.querySelector('.gm__corner');
     const hud = container.parentElement;
     if (!corner || !hud) return;
     const rootStyle = getComputedStyle(document.documentElement);
@@ -745,6 +763,7 @@ export async function createShopHost(opts = {}) {
     const renderDpr = Math.min(3, (baseDpr || 1) * Math.max(1, scale));
     if (Math.abs(scene.dpr - renderDpr) > .01) {
       scene.resize(Math.max(1, Math.round(container.clientWidth || DESIGN[0])), renderDpr);
+      needsPaint = true;
     }
   }
 
@@ -885,7 +904,8 @@ export async function createShopHost(opts = {}) {
     const cards = (scene.model && Array.isArray(scene.model.slots)) ? scene.model.slots : [];
     const marks = (view && Array.isArray(view.cardMarks)) ? view.cardMarks : [];
     const roots = scene.cardRoots || [];
-    for (const [index, el] of [...cardEls]) {
+    let added = false;
+    for (const [index, el] of cardEls) {
       const card = cards[index];
       if (!card || card.isEmpty) {
         el.remove();
@@ -899,12 +919,13 @@ export async function createShopHost(opts = {}) {
       if (!el) {
         el = createCardEl(index);
         cardEls.set(index, el);
+        syncCardState(el, card, scene.model, marks[index]);
+        added = true;
       }
       place(el, visibleBox(scene.frame.boxes.get(roots[index].path) || null));
-      syncCardMarks(el, filterMarks(marks[index]));
     }
     // A recreated slot is appended, so it would sit after higher indices (Tab order 1, 2, 0).
-    orderCardHotspots(cardEls);
+    if (added) orderCardHotspots(cardEls);
   }
 
   /** The mark model the overlay draws: the caller's filtered one, or null when the dev page has none. */
@@ -914,12 +935,11 @@ export async function createShopHost(opts = {}) {
 
   function updateHotspots() {
     syncCardHotspots();
-    syncAria(scene.model);
-    for (const [, entry] of controlEls) {
-      let box = null;
-      for (const path of entry.spec.paths) { box = boxFor(path); if (box) break; }
+    indexControlBoxes(scene.frame.boxes);
+    for (const [key, entry] of controlEls) {
+      const box = controlBoxes.get(key).find(visibleBox);
       place(entry.el, box);
-      syncControlState(entry, box);
+      if (entry.spec.event === 'reward') entry.el.hidden = !controlHotspotVisible(entry.spec, view, box);
     }
     stage.style.width = canvas.style.width;
     stage.style.height = canvas.style.height;
@@ -935,10 +955,10 @@ export async function createShopHost(opts = {}) {
 
   function paintFrame(clips = scene.motion.clipTracks()) {
     lastPaintAt = performance.now();
+    needsPaint = false;
     scene.slots.tickCards(performance.now());
     scene.paint({ clips });
     updateHotspots();
-    needsPaint = false;
   }
 
   let lastTexturesReady = -1;
@@ -1002,10 +1022,13 @@ export async function createShopHost(opts = {}) {
     return model;
   }
 
+  let lastWidth = 0;
   function resize() {
     if (dead) return;
     const width = Math.max(1, Math.round(container.clientWidth || DESIGN[0]));
-    scene.resize(width, baseDpr || 1);
+    if (width === lastWidth) return;
+    scene.resize(width, gameShop && lastWidth ? scene.dpr : baseDpr || 1);
+    lastWidth = width;
     needsPaint = true;
   }
 
@@ -1108,7 +1131,6 @@ export async function createShopHost(opts = {}) {
   const observer = typeof ResizeObserver === 'function' ? new ResizeObserver(() => resize()) : null;
   if (observer) observer.observe(container);
   const refit = () => { fitKey = ''; needsPaint = true; };
-  const corner = gameShop ? document.querySelector('.gm__corner') : null;
   const cornerObserver = corner && typeof ResizeObserver === 'function' ? new ResizeObserver(refit) : null;
   if (cornerObserver) cornerObserver.observe(corner);
   // The middle deploy level is a class on `.gm` (game.js), so the host has to notice that one transition to fold the

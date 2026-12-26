@@ -8,7 +8,7 @@ import { tripleLoopEntry, tripleLoopLength } from '../../public/js/ui/shop/cardV
 import { clipPhase } from '../../public/js/ui/shop/scene.js';
 import { applyClip } from '../../public/js/render/shop/cardTimeline.js';
 import {
-  spawn, stepOne, tintOf, systemsOf, prepare, advanceEmitter,
+  spawn, stepOne, tintOf, systemsOf, prepare, advanceEmitter, createSimulation,
   MAX_POINT_PX, pointMaxSize, pointSizeOf,
 } from '../../public/js/render/shop/cardParticles.js';
 
@@ -54,6 +54,17 @@ test('loop_triple uses the clip stopTime; still pins the same end', () => {
   assert.deepEqual(live, { clipName: 'loop_triple', t: 0, clock: true, len: 1.0, stillT: null, basePath: 'state_fx_triple' });
   const still = tripleLoopEntry({ still: true }, CLIP, 'state_fx_triple');
   assert.deepEqual(still, { clipName: 'loop_triple', t: 1.0, clock: true, len: 1.0, stillT: 1.0, basePath: 'state_fx_triple' });
+});
+
+test('particle lookup follows the current path when a card node is moved', () => {
+  const simulation = createSimulation([{ canEmit: true, variants: ['root/fx'] }]);
+  const node = { path: 'card_0/root/bg' };
+  assert.equal(simulation.has(node), false);
+  node.path = 'card_1/root/fx';
+  assert.equal(simulation.has(node), true);
+  assert.equal(simulation.has('card_1/root/fx'), true);
+  node.path = 'card_1/root/bg';
+  assert.equal(simulation.has(node), false);
 });
 
 test('the effective loop wraps at 1.0: t=0 / 0.5 / 1.0 / 1.5 have no hold', () => {

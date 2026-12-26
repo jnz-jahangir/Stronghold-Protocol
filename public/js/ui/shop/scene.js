@@ -245,6 +245,7 @@ export class ShopScene {
         return out;
       },
     };
+    const resolvedSprites = new Map();
     this.renderer = createCardRenderer({
       view: cardMountedView,
       canvas,
@@ -262,7 +263,15 @@ export class ShopScene {
       cardStill: () => this.stillCards || this.cardTime != null,
       particleTime: () => (this.particleAt != null ? this.particleAt : this.particleElapsed),
       pad: { left: 0, right: 0, top: 0, bottom: 0 },
-      resolveUrl: (file) => (/^\//.test(String(file)) ? file : theme.url(file)),
+      resolveUrl: (file) => {
+        const path = String(file);
+        if (path.startsWith('/')) return path;
+        const cached = resolvedSprites.get(path);
+        if (cached) return cached;
+        const url = theme.url(path);
+        if (url) resolvedSprites.set(path, url);
+        return url;
+      },
       onError: (message) => this.errors.push(String(message)),
     });
     this.unitCss = 1;
@@ -507,13 +516,14 @@ export class ShopScene {
 
   resize(widthCss, dpr = 1) {
     const w = Number(widthCss) || this.size[0];
+    const unitCss = w / this.size[0];
+    if (unitCss !== this.unitCss) this.markDirty('layout');
     this.renderer.resize(w, this.size[0], this.size[1], dpr);
-    this.unitCss = w / this.size[0];
+    this.unitCss = unitCss;
     this.dpr = dpr;
     const [cw, ch] = [w, this.size[1] * this.unitCss];
     this.canvas.style.width = `${cw}px`;
     this.canvas.style.height = `${ch}px`;
-    this.markDirty('layout');
   }
 
   solveLayout() {
@@ -792,18 +802,13 @@ export class ShopScene {
       pose.alpha = null;
       pose.scale = null;
       pose.rot = null;
-      pose.colour = {};
-      pose.tex = {};
+      pose.colour = null;
+      pose.tex = null;
       const abs = rec.abs || (rec.abs = {});
       Object.assign(abs, rec.baseAbs);
-      const delta = rec.delta || (rec.delta = {});
-      delta.x = 0;
-      delta.y = 0;
-      rec.inheritAlpha = 1;
-      rec.inheritScale = [1, 1];
       rec.group = false;
       rec.sizePosed = false;
-      rec.clipRect = rec.baseClipRect ? { ...rec.baseClipRect } : null;
+      rec.clipRect = rec.baseClipRect;
     }
 
     syncActiveFast(this.panel, view, true);

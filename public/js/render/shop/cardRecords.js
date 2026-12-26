@@ -180,25 +180,23 @@ export function propagateTransforms(records) {
     const parent = rec.parent || null;
     const pose = rec.pose || {};
     const base = rec.pos || [0, 0];
-    const pDelta = parent ? parent.delta : { x: 0, y: 0 };
+    const pDelta = parent?.delta;
     // x and y need opposite signs: y flips because the boxes are top-down, x does not. ShopScene pre-reflects
     // pose.ax (2 * rest - ax) so x also yields clipValue - rest; switching to ax - rest here would double-negate
     // every shop clip's horizontal movement.
-    rec.delta = {
-      x: pDelta.x + (pose.ax != null ? base[0] - pose.ax : 0),
-      y: pDelta.y + (pose.ay != null ? base[1] - pose.ay : 0),
-    };
+    const delta = rec.delta ??= { x: 0, y: 0 };
+    delta.x = (pDelta?.x ?? 0) + (pose.ax != null ? base[0] - pose.ax : 0);
+    delta.y = (pDelta?.y ?? 0) + (pose.ay != null ? base[1] - pose.ay : 0);
 
     const parentGroup = parent && parent.group ? (parent.pose.alpha != null ? parent.pose.alpha : 1) : 1;
     rec.inheritAlpha = (parent ? parent.inheritAlpha : 1) * parentGroup;
-    const parentScale = parent ? parent.inheritScale || [1, 1] : [1, 1];
-    const parentPoseScale = parent && parent.pose.scale ? parent.pose.scale : [1, 1, 1];
-    const sx = Number(parentPoseScale[0]);
-    const sy = Number(parentPoseScale[1]);
-    rec.inheritScale = [
-      parentScale[0] * (Number.isFinite(sx) ? sx : 1),
-      parentScale[1] * (Number.isFinite(sy) ? sy : 1),
-    ];
+    const parentScale = parent?.inheritScale;
+    const parentPoseScale = parent?.pose.scale;
+    const sx = Number(parentPoseScale?.[0]);
+    const sy = Number(parentPoseScale?.[1]);
+    const inheritScale = rec.inheritScale ??= [1, 1];
+    inheritScale[0] = (parentScale?.[0] ?? 1) * (Number.isFinite(sx) ? sx : 1);
+    inheritScale[1] = (parentScale?.[1] ?? 1) * (Number.isFinite(sy) ? sy : 1);
     // A rotated node rotates its whole subtree (uGUI localRotation): the refresh button's additive arrow
     // (root_special/icon/icon_add) must turn with root_special/icon it sits in, not stay behind it.
     const ownRot = (Number(rec.node.rot) || 0) + (pose.rot != null ? Number(pose.rot) : 0);

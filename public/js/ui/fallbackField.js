@@ -364,9 +364,11 @@ export function createFallbackView(host, opts = {}) {
   }
 
   // ---- paint -----------------------------------------------------------------------------------------------------
+  let paintedLayout = null;
   function paint() {
     if (st.destroyed) return;
     const L = layout();
+    paintedLayout = L;
     const r = st.rect;
     const tiles = [];
     for (let row = r.r1; row >= r.r0; row--) {
@@ -571,14 +573,15 @@ export function createFallbackView(host, opts = {}) {
     },
     /** Client geometry of a tile: centre, px per tile, corners (board tiles and 整备区 slots of the prep layout). */
     tileScreen(row, col) {
-      const L = layout();
-      const br = root.querySelector('.ff-board')?.getBoundingClientRect();
-      if (!br) return null;
+      const L = paintedLayout;
+      if (!L) return null;
       let p = null;
       if (row === GEO.HAND_ROW && col >= 0 && col < GEO.HAND_SIZE && st.mode === 'prep') p = handPos(L, col);
       else if (row === GEO.TEMP_ROW && col >= GEO.TEMP_C0 && col < GEO.TEMP_C0 + GEO.TEMP_SIZE && st.mode === 'prep') p = tempPos(L, col - GEO.TEMP_C0);
       else if (row >= st.rect.r0 && row <= st.rect.r1 && col >= st.rect.c0 && col <= st.rect.c1) p = tilePos(L, row, col);
       if (!p) return null;
+      const br = root.querySelector('.ff-board')?.getBoundingClientRect();
+      if (!br) return null;
       const x0 = br.left + p.x, y0 = br.top + p.y, s = L.tile;
       return { x: x0 + s / 2, y: y0 + s / 2, s, poly: [[x0, y0], [x0 + s, y0], [x0 + s, y0 + s], [x0, y0 + s]] };
     },

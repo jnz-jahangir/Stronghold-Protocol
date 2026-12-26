@@ -110,9 +110,9 @@ export function applyClip(records, clip, t, basePath, hermite) {
 
       const channel = prop.slice(prop.indexOf('.') + 1);
       const index = { r: 0, g: 1, b: 2, a: 3 }[channel];
-      pose.colour[channel] = Number(Array.isArray(v) ? v[Math.min(index, v.length - 1)] : v);
+      (pose.colour ??= {})[channel] = Number(Array.isArray(v) ? v[Math.min(index, v.length - 1)] : v);
     }
-    else if (/^tex\.([xy])$/.test(prop)) pose.tex[prop.slice(4)] = Number(v);
+    else if (/^tex\.([xy])$/.test(prop)) (pose.tex ??= {})[prop.slice(4)] = Number(v);
   }
 }
 
