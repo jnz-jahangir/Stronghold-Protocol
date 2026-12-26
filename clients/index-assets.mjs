@@ -63,7 +63,8 @@ try {
     }
   }
 
-  const { plugins } = scanPlugins({ publicDir, dataDir, packsDir: path.join(root, 'packs'), pluginsDir: path.join(root, 'plugins') });
+  const { version } = JSON.parse(await fs.readFile(path.join(root, 'package.json'), 'utf8'));
+  const { plugins } = scanPlugins({ publicDir, dataDir, packsDir: path.join(root, 'packs'), pluginsDir: path.join(root, 'plugins') }, { app: version });
   for (const plugin of plugins) {
     for (const [rel, file] of plugin.visual?.served ?? []) {
       for (const hash of file.urlHashes) add(pluginFileUrl(plugin.id, hash, rel), file.abs);

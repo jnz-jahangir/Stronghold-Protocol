@@ -392,6 +392,31 @@ volumes:
 
 ## 7. 打包发布（维护者）
 
+### 一键构建 Android、Windows 和服务器
+
+在 Windows 上用 PowerShell 7 运行仓库根目录的 `build.ps1`。构建机需安装 Node.js 22 或更新版本、Android SDK（平台 `android-37.0`、Build-Tools `36.0.0`）、NDK `28.2.13676358`、JDK，以及 [Windows 安装包的构建工具](WINDOWS-CLIENT.md#构建与运行)。脚本会优先复用 `out/android/toolchain/android-ndk-r28c` 和 `out/windows/tools/inno/ISCC.exe` 的缓存，也可用 `-Sdk`、`-Ndk`、`-Jdk`、`-CMake`、`-Iscc` 和 `-WebView2Installer` 指定自定义路径。构建前准备完整包素材、本地资源清单、战斗特效和 `public/fonts/fonts.css`，并提交将被打包的源文件变更。本地试包可加 `-AllowDirty`。
+
+为 Android 设置发布密钥库的路径、密钥别名和密码。密钥密码与密钥库密码不同时，再设置 `SP_ANDROID_KEY_PASSWORD`。下面的密码输入用法需要 PowerShell 7.2 或更新版本。
+
+```powershell
+$env:SP_ANDROID_KEYSTORE = 'D:\keys\stronghold-release.p12'
+$env:SP_ANDROID_KEY_ALIAS = 'stronghold-release'
+$env:SP_ANDROID_STORE_PASSWORD = Read-Host -MaskInput 'Keystore password'
+./build.ps1 -Version 0.4.3
+```
+
+`-Version` 默认读取 `package.json`，格式为 `major.minor.patch`，每段为 0–999。版本写入三个产物和包内元数据，工作区版本文件保持原样。Android 默认使用 `major * 1000000 + minor * 1000 + patch + 1` 作为 `versionCode`，可通过 `-AndroidVersionCode` 指定更大的值以升级已安装的版本。Android 覆盖升级还需使用原来的发布密钥。
+
+如果现有打包检查把二进制内容误识别为本机账户名，核实后可在构建会话中设置 `$env:SP_PACKAGE_SCAN_USER = '0'`。个人目录路径检查仍然执行。
+
+脚本暂存一次，再并行签名 APK、编译 Windows 安装包和压缩服务器 ZIP。三端都内置已提取的可露希尔主题（含画布商店文档）、`plugins/arknights-official-skins/`（官方干员时装）和 `plugins/personal-draws/`（个人干员池）。请先在构建机准备这三项。打包会清理时装骨骼导出时写入的本地素材路径，并更新包内的插件锁。全部通过后，`out/release/v<版本>/` 会包含以下文件。同版本的已有输出目录会被保留。
+
+- `Stronghold-Protocol-v<版本>-android-arm64-release.apk`，内置资源并通过签名及对齐校验。
+- `Stronghold-Protocol-v<版本>-windows-x64-setup.exe`，内置便携 Node.js 和 WebView2 离线安装程序。
+- `Stronghold-Protocol-v<版本>-server.zip`，内含游戏、素材、前端库和生产依赖，部署机自备 Node.js 22 或更新版本。解压后进入 `Stronghold-Protocol/` 并运行 `npm start`。
+
+### 单独打包服务器、更新包与素材包
+
 打包命令默认在生成 ZIP 后执行启动冒烟检查（#568）：完整包、精简包分别解压到临时目录；更新包在
 每个 `--from` 基础包的临时副本上覆盖。只用包内文件及运行依赖执行 `node server/index.js`，绑定
 本机随机空闲端口，依次验证 `/healthz` 的版本、首页及 `/vendor/pixi.min.js`。不下载素材、不跑对局、

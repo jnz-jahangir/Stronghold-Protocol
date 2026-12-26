@@ -2,6 +2,11 @@ param(
   [string]$GameZip,
   [string]$ContentApk,
   [switch]$IncludeLocalContent = $true,
+  [switch]$Release,
+  [string]$GameStage,
+  [ValidateRange(1, 2100000000)]
+  [int]$VersionCode,
+  [string]$ArtifactDirectory,
   [string]$Sdk = $(if ($env:ANDROID_HOME) { $env:ANDROID_HOME } else { "$env:LOCALAPPDATA/Android/Sdk" }),
   [string]$Ndk,
   [string]$Jdk = $(if ($env:JAVA_HOME) { $env:JAVA_HOME } else { "$env:ProgramFiles/Android/Android Studio/jbr" }),
@@ -13,6 +18,7 @@ $ErrorActionPreference = 'Stop'
 $Repo = (Resolve-Path (Join-Path $PSScriptRoot '../..')).Path
 $App = Join-Path $PSScriptRoot 'app'
 $Output = Join-Path $Repo 'out/android'
+if (!$ArtifactDirectory) { $ArtifactDirectory = $Output }
 $Tools = Join-Path $Sdk "build-tools/$BuildToolsVersion"
 $AndroidJar = Join-Path $Sdk "platforms/$Platform/android.jar"
 $RuntimeTag = '24.22.1-0'
@@ -22,6 +28,22 @@ $RuntimeRelease = "https://github.com/fogtape/nodejs-mobile/releases/download/v$
 $Runtime = Join-Path $Output 'runtime'
 $RuntimeZip = Join-Path $Runtime $RuntimeZipName
 $RuntimeLib = Join-Path $Runtime "$RuntimeTag/bin/arm64-v8a/libnode.so"
+$RuntimeLicense = Join-Path $Runtime "node-LICENSE-$RuntimeTag.txt"
+
+if ($Release) {
+  if (!$GameStage -or !$VersionCode -or $GameZip -or $ContentApk -or !$IncludeLocalContent) {
+    throw 'Release builds require -GameStage and -VersionCode. Use the repository build.ps1 to prepare a full game stage.'
+  }
+  $GameStage = (Resolve-Path -LiteralPath $GameStage).Path
+  $Version = (Get-Content -LiteralPath "$GameStage/package.json" -Raw | ConvertFrom-Json).version
+  if ($Version -cnotmatch '\A(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\z') { throw 'Invalid release version in the game stage.' }
+  $Key = (Resolve-Path -LiteralPath $env:SP_ANDROID_KEYSTORE).Path
+  if (!$env:SP_ANDROID_KEY_ALIAS -or !$env:SP_ANDROID_STORE_PASSWORD) {
+    throw 'Set SP_ANDROID_KEY_ALIAS and SP_ANDROID_STORE_PASSWORD for release signing.'
+  }
+} elseif ($GameStage -or $VersionCode) {
+  throw '-GameStage and -VersionCode require -Release.'
+}
 
 if (!$Ndk) {
   if ($env:ANDROID_NDK_HOME) {
@@ -32,7 +54,7 @@ if (!$Ndk) {
 }
 $Toolchain = Join-Path $Ndk 'toolchains/llvm/prebuilt/windows-x86_64'
 foreach ($Path in @("$Tools/aapt2.exe", "$Tools/d8.bat", "$Tools/zipalign.exe", "$Tools/apksigner.bat",
-    "$Jdk/bin/javac.exe", "$Jdk/bin/keytool.exe", $AndroidJar, "$Toolchain/bin/clang++.exe")) {
+    "$Jdk/bin/javac.exe", $AndroidJar, "$Toolchain/bin/clang++.exe")) {
   if (!(Test-Path -LiteralPath $Path -PathType Leaf)) { throw "Missing build tool: $Path" }
 }
 
@@ -69,9 +91,19 @@ if (!(Test-Path -LiteralPath $RuntimeLib -PathType Leaf)) {
   New-Item -ItemType Directory -Force $RuntimeFiles | Out-Null
   Invoke-Checked 'tar.exe' @('-xf', $RuntimeZip, '-C', $RuntimeFiles, 'bin/arm64-v8a/libnode.so')
 }
+if (!(Test-Path -LiteralPath $RuntimeLicense -PathType Leaf)) {
+  $Download = "$RuntimeLicense.$PID.part"
+  try {
+    Invoke-Checked 'curl.exe' @('-fLsS', '--retry', '2', '-o', $Download,
+      "https://raw.githubusercontent.com/fogtape/nodejs-mobile/v$RuntimeTag/LICENSE")
+    Move-Item -LiteralPath $Download -Destination $RuntimeLicense -Force
+  } finally {
+    if (Test-Path -LiteralPath $Download) { Remove-Item -LiteralPath $Download }
+  }
+}
 
 Add-Type -AssemblyName System.IO.Compression.FileSystem
-function Write-GameArchives([string]$Source, [string]$Destination) {
+function Write-GameArchives([string]$Source, [string]$Destination, [string]$Prefix = '') {
   $Archive = $null
   $Part = 0
   $PartBytes = 0L
@@ -85,7 +117,7 @@ function Write-GameArchives([string]$Source, [string]$Destination) {
         $PartBytes = 0L
       }
       $Relative = [IO.Path]::GetRelativePath($Source, $File.FullName).Replace('\', '/')
-      [IO.Compression.ZipFileExtensions]::CreateEntryFromFile($Archive, $File.FullName, $Relative,
+      [IO.Compression.ZipFileExtensions]::CreateEntryFromFile($Archive, $File.FullName, $Prefix + $Relative,
         [IO.Compression.CompressionLevel]::Optimal) | Out-Null
       $PartBytes += $File.Length
     }
@@ -103,7 +135,9 @@ $env:JAVA_HOME = $Jdk
 try {
   $Dirs = @("$Work/classes", "$Work/dex", "$Work/assets")
   New-Item -ItemType Directory -Force $Dirs | Out-Null
-  if ($ContentApk) {
+  if ($Release) {
+    Write-GameArchives $GameStage "$Work/assets" 'Stronghold-Protocol/'
+  } elseif ($ContentApk) {
     if ($GameZip -or !$IncludeLocalContent) { throw 'Use -ContentApk on its own to reuse an Android game package.' }
     $PayloadApk = [IO.Compression.ZipFile]::OpenRead((Resolve-Path -LiteralPath $ContentApk).Path)
     try {
@@ -129,7 +163,7 @@ try {
     }
     $GameZip = (Get-ChildItem -LiteralPath $ReleaseWork -Filter '*-lite.zip').FullName
   }
-  if (!$ContentApk) {
+  if (!$Release -and !$ContentApk) {
     $GameZip = (Resolve-Path -LiteralPath $GameZip).Path
     $GameArchive = [IO.Compression.ZipFile]::OpenRead($GameZip)
     try {
@@ -165,7 +199,8 @@ try {
     }
   }
   if ($IncludeLocalContent) {
-    Invoke-Checked 'node' @("$PSScriptRoot/../index-assets.mjs", (Join-Path $GameBuild 'Stronghold-Protocol'), "$Work/assets/online-assets.tsv")
+    $GameRoot = if ($Release) { $GameStage } else { Join-Path $GameBuild 'Stronghold-Protocol' }
+    Invoke-Checked 'node' @("$PSScriptRoot/../index-assets.mjs", $GameRoot, "$Work/assets/online-assets.tsv")
   }
   Copy-Item -LiteralPath "$App/stronghold-android.mjs" -Destination "$Work/assets/stronghold-android.mjs"
   $GameArchives = Get-ChildItem -LiteralPath "$Work/assets" -Filter 'game*.zip' -File | Sort-Object Name
@@ -178,16 +213,16 @@ try {
   } finally {
     $Hasher.Dispose()
   }
-  Invoke-Checked 'curl.exe' @('-fLsS', '--retry', '2', '-o', "$Work/assets/node-LICENSE.txt",
-    "https://raw.githubusercontent.com/fogtape/nodejs-mobile/v$RuntimeTag/LICENSE")
+  Copy-Item -LiteralPath $RuntimeLicense -Destination "$Work/assets/node-LICENSE.txt"
 
   Copy-Item -LiteralPath "$App/res" -Destination "$Work/res" -Recurse
   New-Item -ItemType Directory "$Work/res/drawable-nodpi" | Out-Null
   Copy-Item -LiteralPath "$Repo/public/icons/app-192.png" -Destination "$Work/res/drawable-nodpi/app_icon.png"
   Invoke-Checked "$Tools/aapt2.exe" @('compile', '--dir', "$Work/res", '-o', "$Work/resources.zip")
-  Invoke-Checked "$Tools/aapt2.exe" @('link', '-o', "$Work/raw.apk", '-I', $AndroidJar,
-    '--manifest', "$App/AndroidManifest.xml", '--java', $Work, '-A', "$Work/assets",
-    '-0', 'zip', '--debug-mode', "$Work/resources.zip")
+  $LinkFlags = if ($Release) { @('--replace-version', '--version-name', $Version, '--version-code', "$VersionCode") } else { @('--debug-mode') }
+  Invoke-Checked "$Tools/aapt2.exe" (@('link', '-o', "$Work/raw.apk", '-I', $AndroidJar,
+    '--manifest', "$App/AndroidManifest.xml", '--java', $Work, '-A', "$Work/assets", '-0', 'zip') +
+    $LinkFlags + "$Work/resources.zip")
   $Sources = (Get-ChildItem -LiteralPath "$App/src", "$Work/io" -Filter '*.java' -Recurse).FullName
   Invoke-Checked "$Jdk/bin/javac.exe" (@('--release', '11', '-encoding', 'UTF-8',
     '-classpath', $AndroidJar, '-d', "$Work/classes") + $Sources)
@@ -215,15 +250,25 @@ try {
     $Apk.Dispose()
   }
   Invoke-Checked "$Tools/zipalign.exe" @('-P', '16', '-f', '4', "$Work/raw.apk", "$Work/aligned.apk")
-  $Key = Join-Path $Output 'debug.keystore'
-  if (!(Test-Path -LiteralPath $Key)) {
-    Invoke-Checked "$Jdk/bin/keytool.exe" @('-genkeypair', '-keystore', $Key, '-storepass', 'android',
-      '-keypass', 'android', '-alias', 'androiddebugkey', '-keyalg', 'RSA', '-keysize', '2048',
-      '-validity', '10000', '-dname', 'CN=Android Debug,O=Android,C=US')
+  if ($Release) {
+    $KeyPassword = if ($env:SP_ANDROID_KEY_PASSWORD) { 'env:SP_ANDROID_KEY_PASSWORD' } else { 'env:SP_ANDROID_STORE_PASSWORD' }
+    $Signing = @('--ks', $Key, '--ks-key-alias', $env:SP_ANDROID_KEY_ALIAS,
+      '--ks-pass', 'env:SP_ANDROID_STORE_PASSWORD', '--key-pass', $KeyPassword)
+    $Name = "Stronghold-Protocol-v$Version-android-arm64-release.apk"
+  } else {
+    $Key = Join-Path $Output 'debug.keystore'
+    if (!(Test-Path -LiteralPath $Key)) {
+      Invoke-Checked "$Jdk/bin/keytool.exe" @('-genkeypair', '-keystore', $Key, '-storepass', 'android',
+        '-keypass', 'android', '-alias', 'androiddebugkey', '-keyalg', 'RSA', '-keysize', '2048',
+        '-validity', '10000', '-dname', 'CN=Android Debug,O=Android,C=US')
+    }
+    $Signing = @('--ks', $Key, '--ks-pass', 'pass:android')
+    $Name = 'stronghold-android-debug.apk'
   }
-  $Result = Join-Path $Output 'stronghold-android-debug.apk'
-  Invoke-Checked "$Tools/apksigner.bat" @('sign', '--ks', $Key, '--ks-pass', 'pass:android',
-    '--min-sdk-version', '28', '--out', "$Work/signed.apk", "$Work/aligned.apk")
+  New-Item -ItemType Directory -Path $ArtifactDirectory -Force | Out-Null
+  $Result = Join-Path $ArtifactDirectory $Name
+  Invoke-Checked "$Tools/apksigner.bat" (@('sign') + $Signing + @(
+    '--min-sdk-version', '28', '--out', "$Work/signed.apk", "$Work/aligned.apk"))
   Invoke-Checked "$Tools/apksigner.bat" @('verify', "$Work/signed.apk")
   Invoke-Checked "$Tools/zipalign.exe" @('-c', '-P', '16', '4', "$Work/signed.apk")
   Move-Item -LiteralPath "$Work/signed.apk" -Destination $Result -Force

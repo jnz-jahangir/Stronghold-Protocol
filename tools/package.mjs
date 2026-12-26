@@ -315,13 +315,13 @@ const GENERIC_USERS = new Set(['root', 'user', 'admin', 'node', 'runner', 'ubunt
 export const posixRel = (rel) => String(rel).split('\\').join('/');
 
 /** True for a path the refusal list names (or lies under), a `.env` file or a `.venv*` directory anywhere. */
-export function isRefused(rel) {
+export function isRefused(rel, bundledPluginFiles = new Set()) {
   const p = posixRel(rel);
   const parts = p.split('/');
   const base = parts[parts.length - 1];
   if (base === '.env' || base.startsWith('.env.')) return true;
   if (parts.some((s) => s.startsWith('.venv'))) return true;
-  if (p.startsWith('plugins/') && !isPluginResource(p)) return true;
+  if (p.startsWith('plugins/') && !isPluginResource(p) && !bundledPluginFiles.has(p)) return true;
   if (AUTHOR_TEST_FILES.includes(p)) return false;
   return REFUSE.some((r) => p === r || p.startsWith(`${r}/`));
 }
@@ -433,8 +433,9 @@ export function artPlan(root, { lite = false, jpVoice = FULL_ZIP_JP_VOICE, optio
   const rawLocal = local ? readJson(path.join(root, 'data', 'local-assets.json')) : null;
   // the held theme groups, sprites (§37.232) and the local fonts are not listed in the shipped manifest: neither
   // shipped nor missing
-  if (local) for (const f of manifestFiles(withoutHeldFonts(withoutHeldThemes(rawLocal ?? {}, heldThemes)) ?? {})) listed.add(f);
-  const heldFiles = heldThemes.length ? heldEntryFiles(rawLocal) : new Set();
+  const heldEntries = heldThemes.includes('themes/ac_s_closur') ? HELD_THEME_ENTRIES : {};
+  if (local) for (const f of manifestFiles(withoutHeldFonts(withoutHeldThemes(rawLocal, heldThemes, heldEntries)) ?? {})) listed.add(f);
+  const heldFiles = heldEntryFiles(rawLocal, heldEntries);
   const files = new Set();
   const missing = [];
   const held = [];
@@ -690,20 +691,24 @@ function groupOf(rel) {
  * scan and `measure: false` the node_modules / public/vendor sizes (tests that only want the selection).
  * @param {string} root
  * @param {{ lite?: boolean, paths?: string[], allowDirty?: boolean, env?: object, scan?: boolean, measure?: boolean,
+ *   includeHeldThemes?: boolean, bundledPluginFiles?: Set<string>,
  *   jpVoice?: boolean, optionalVoice?: boolean }} [opts] jpVoice: the full zip's JP dub (default FULL_ZIP_JP_VOICE);
  *   optionalVoice: the English / Korean / own-language dubs (default FULL_ZIP_OPTIONAL_VOICE)
  */
 export function plan(root, opts = {}) {
   const lite = !!opts.lite;
+  const includeHeldThemes = Boolean(opts.includeHeldThemes);
+  const bundledPluginFiles = opts.bundledPluginFiles ?? new Set();
   const all = (opts.paths || trackedFiles(root)).map(posixRel);
   const { keep, drop } = selectTracked(all);
-  const art = artPlan(root, { lite, jpVoice: opts.jpVoice ?? FULL_ZIP_JP_VOICE, optionalVoice: opts.optionalVoice ?? FULL_ZIP_OPTIONAL_VOICE });
+  const art = artPlan(root, { lite, jpVoice: opts.jpVoice ?? FULL_ZIP_JP_VOICE,
+    optionalVoice: opts.optionalVoice ?? FULL_ZIP_OPTIONAL_VOICE, heldThemes: includeHeldThemes ? [] : HELD_THEME_GROUPS });
   const pkg = readJson(path.join(root, 'package.json')) || {};
   const lock = readJson(path.join(root, 'package-lock.json')) || {};
   const generated = [...(shipsPacks(keep) ? [GENERATED_PACK_INDEX] : []), LLM_RELEASE_MARKER];
-  const files = [...keep, ...art.files, ...generated];
+  const files = [...keep, ...art.files, ...bundledPluginFiles, ...generated];
   const problems = [];
-  for (const f of files) if (isRefused(f) || isJunk(f)) problems.push(`refused: ${f}`);
+  for (const f of files) if (isRefused(f, bundledPluginFiles) || isJunk(f)) problems.push(`refused: ${f}`);
   const byCase = new Map();
   for (const f of files) {
     const k = f.toLowerCase();
@@ -721,9 +726,9 @@ export function plan(root, opts = {}) {
   const modules = opts.measure !== false || (opts.scan !== false && names.length) ? prodModuleFiles(root, lock) : [];
   let scanned = 0;
   if (opts.scan !== false) {
-    for (const h of scanFiles(root, files, { home: true, names })) problems.push(`personal info: ${h}`);
+    for (const h of scanFiles(root, files.filter((f) => !bundledPluginFiles.has(f)), { home: true, names })) problems.push(`personal info: ${h}`);
     for (const h of scanFiles(root, modules, { home: false, names })) problems.push(`personal info: ${h}`);
-    scanned = files.length + (names.length ? modules.length : 0);
+    scanned = files.length - bundledPluginFiles.size + (names.length ? modules.length : 0);
   }
   const dropped = {};
   for (const f of drop) {
@@ -740,6 +745,7 @@ export function plan(root, opts = {}) {
   const dropBytes = Object.values(dropped).reduce((n, g) => n + g.bytes, 0);
   return {
     version: pkg.version || '0.0.0', lite, tracked: keep, art: art.files, generated, files, dropped, orphans: art.orphans,
+    includeHeldThemes, bundledPluginFiles,
     held: art.held, fxHeld: art.fxHeld, themeHeld: art.themeHeld || [], fontHeld: art.fontHeld || [], localOnly: art.localOnly || [], localArt: art.local,
     problems, names: names.length, scanned,
     scenes: { files: art.scenes || [], bytes: sumBytes(root, art.scenes || []) },
@@ -847,7 +853,7 @@ const HASHES = /[0-9a-f]{64}/g;
  * @param {Set<string>} planned
  * @returns {{ staged: string[], problems: string[] }}
  */
-export function stageProblems(stage, planned, { env = process.env, libsPlanned = false } = {}) {
+export function stageProblems(stage, planned, { env = process.env, libsPlanned = false, bundledPluginFiles } = {}) {
   const problems = [];
   const staged = listTree(stage, '', { junk: true });
   const held = libsPlanned ? staged : staged.filter((f) => !isLib(f));
@@ -856,7 +862,7 @@ export function stageProblems(stage, planned, { env = process.env, libsPlanned =
   for (const f of planned) if (!have.has(f)) problems.push(`planned but not staged: ${f}`);
   // test/ is present for the one author helper; check its leaves, and every plugin leaf, against the same allowlist.
   for (const r of REFUSE) if (r !== 'test' && fs.existsSync(path.join(stage, r))) problems.push(`refused: ${r} is in the stage`);
-  for (const f of staged) if ((f.startsWith('test/') || f.startsWith('plugins/')) && isRefused(f)) problems.push(`refused: ${f} is in the stage`);
+  for (const f of staged) if ((f.startsWith('test/') || f.startsWith('plugins/')) && isRefused(f, bundledPluginFiles)) problems.push(`refused: ${f} is in the stage`);
   const names = scanNames(env);
   const rest = staged.filter((f) => !isLib(f));
   for (const h of scanFiles(stage, rest.filter((f) => !META_FILES.has(f)), { home: true, names })) problems.push(`personal info: ${h}`);
@@ -886,6 +892,20 @@ function rewritePlayerStage(stage, p) {
   if (isFile(pkgPath)) {
     const pkg = readJson(pkgPath);
     if (!pkg) throw new Error('package.json in the stage is not JSON');
+    if (pkg.version !== p.version) {
+      const lockPath = path.join(stage, 'package-lock.json');
+      const lock = readJson(lockPath);
+      if (!lock?.packages?.['']) throw new Error('Missing root package in the staged package-lock.json');
+      const constantsPath = path.join(stage, 'shared/constants.js');
+      const constants = fs.readFileSync(constantsPath, 'utf8');
+      const versionLine = /^export const APP_VERSION = '([^'\r\n]+)';/m;
+      if (versionLine.exec(constants)?.[1] !== pkg.version) throw new Error('APP_VERSION must match package.json before staging');
+      fs.writeFileSync(constantsPath, constants.replace(versionLine, () => `export const APP_VERSION = ${JSON.stringify(p.version)};`));
+      pkg.version = p.version;
+      lock.version = p.version;
+      lock.packages[''].version = p.version;
+      fs.writeFileSync(lockPath, `${JSON.stringify(lock, null, 2)}\n`);
+    }
     fs.writeFileSync(pkgPath, `${JSON.stringify(playerPackageJson(pkg, shipped), null, 2)}\n`);
   }
   for (const rel of PLAYER_MARKDOWN) {
@@ -947,15 +967,16 @@ export function dropStagedFonts(stage, log = () => {}) {
  * Copy the plan into `stage`, write the pack index, npm ci (node_modules, public/vendor), write MANIFEST.json, check the
  * stage: what `build` zips and `buildUpdate` compares. Throws on a problem. Returns the staged files.
  */
-export function makeStage(root, p, stage, { install, env, log }) {
+export function makeStage(root, p, stage, { install, env, log, prepare }) {
   const generated = new Set(p.generated || []);
   log(`copying ${p.files.length - generated.size} files → ${stage}`);
   for (const rel of p.files) if (!generated.has(rel)) copyInto(root, stage, rel);
   rewritePlayerStage(stage, p);
-  holdBackStagedThemes(stage, log);
+  if (!p.includeHeldThemes) holdBackStagedThemes(stage, log);
   dropStagedFonts(stage, log);
+  prepare?.(stage);
   if (generated.has(GENERATED_PACK_INDEX)) {
-    const index = writePackIndex(stage, path.join(stage, GENERATED_PACK_INDEX));
+    const index = writePackIndex(stage, path.join(stage, GENERATED_PACK_INDEX), p.version);
     log(`${GENERATED_PACK_INDEX}: ${index.packs.map((x) => `${x.type} ${x.id}`).join(', ') || 'no pack'}`);
   }
   if (generated.has(LLM_RELEASE_MARKER)) {
@@ -979,7 +1000,7 @@ export function makeStage(root, p, stage, { install, env, log }) {
   fs.writeFileSync(path.join(stage, MANIFEST_FILE), manifestText({ app: p.version, files }));
   parseManifest(fs.readFileSync(path.join(stage, MANIFEST_FILE), 'utf8')); // as doctor and an update read it back
   log(`${MANIFEST_FILE}: ${files.size} files (the art is setup's)`);
-  const { staged, problems } = stageProblems(stage, new Set([...p.files, MANIFEST_FILE]), { env });
+  const { staged, problems } = stageProblems(stage, new Set([...p.files, MANIFEST_FILE]), { env, bundledPluginFiles: p.bundledPluginFiles });
   if (problems.length) throw new Error(`refusing to zip ${stage}:\n${problems.map((x) => `  ${x}`).join('\n')}`);
   return staged;
 }

@@ -2,6 +2,9 @@
 AppId=StrongholdProtocol.Windows
 AppName=Stronghold Protocol
 AppVersion={#AppVersion}
+#ifdef GameDir
+VersionInfoVersion={#AppVersion}
+#endif
 AppMutex=Local\StrongholdProtocol.Launcher
 DefaultDirName={localappdata}\Programs\Stronghold Protocol
 PrivilegesRequired=lowest
@@ -24,6 +27,9 @@ Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"
 
 [Files]
 Source: "{#StageDir}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs
+#ifdef GameDir
+Source: "{#GameDir}\*"; DestDir: "{app}\app"; Flags: ignoreversion recursesubdirs
+#endif
 Source: "{#WebView2Installer}"; DestName: "WebView2Runtime.exe"; Flags: dontcopy nocompression solidbreak
 
 [Icons]

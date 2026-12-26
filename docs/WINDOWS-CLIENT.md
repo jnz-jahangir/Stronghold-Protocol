@@ -6,6 +6,8 @@
 
 ## 构建与运行
 
+同时构建 Android、Windows 安装包和服务器 ZIP 时，使用仓库根目录的[一键发布脚本](DEPLOY.md#一键构建-androidwindows-和服务器)。
+
 构建机需安装 Visual Studio 2022 或更新版本的「使用 C++ 的桌面开发」工作负载、CMake 3.24 或更新版本和 Node.js 22 或更新版本。在仓库根目录运行 PowerShell 脚本。
 
 ```powershell

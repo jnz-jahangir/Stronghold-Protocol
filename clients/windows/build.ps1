@@ -4,6 +4,8 @@ param(
   [string]$CMake,
   [string]$Iscc,
   [string]$WebView2Installer,
+  [string]$GameStage,
+  [string]$ArtifactDirectory,
   [switch]$AllowDirty
 )
 
@@ -11,6 +13,12 @@ $ErrorActionPreference = 'Stop'
 $Repo = (Resolve-Path -LiteralPath (Join-Path $PSScriptRoot '../..')).Path
 $Output = Join-Path $Repo 'out/windows'
 $Build = Join-Path $Output 'build'
+if (!$ArtifactDirectory) { $ArtifactDirectory = $Output }
+if ($GameStage) {
+  if ($Workspace) { throw '-GameStage is for installers only.' }
+  $GameStage = (Resolve-Path -LiteralPath $GameStage).Path
+  $Build = Join-Path (Split-Path -Parent $GameStage) 'windows-build'
+}
 $SdkVersion = '1.0.3650.58'
 $SdkHash = '911A472128C82AC8BAA0C486C23342CC9DD6E7DC50D754E676726642CA065C60'
 $SdkPackage = "microsoft.web.webview2.$SdkVersion.nupkg"
@@ -93,6 +101,7 @@ try {
 
   $Id = [guid]::NewGuid().ToString('N').Substring(0, 8)
   $Client = Join-Path $Output $(if ($Workspace) { "workspace-$Id" } else { "installer-$Id" })
+  if ($GameStage) { $Client = Join-Path (Split-Path -Parent $GameStage) "installer-$Id" }
   New-Item -ItemType Directory $Client | Out-Null
   $App = Join-Path $Client 'app'
   if ($Workspace) {
@@ -100,6 +109,9 @@ try {
     $NodeFolder = Join-Path $Client 'node'
     New-Item -ItemType Directory $NodeFolder | Out-Null
     Copy-Item -LiteralPath (Get-Command node.exe).Source -Destination (Join-Path $NodeFolder 'node.exe')
+  } elseif ($GameStage) {
+    $App = $GameStage
+    Invoke-Checked 'node.exe' @("$PSScriptRoot/stage-client.mjs", $Client, '--prepared')
   } else {
     $Arguments = @("$PSScriptRoot/stage-client.mjs", $Client)
     if ($AllowDirty) { $Arguments += '--allow-dirty' }
@@ -116,9 +128,12 @@ try {
   } else {
     $Version = (Get-Content -LiteralPath "$App/package.json" -Raw | ConvertFrom-Json).version
     $Name = "Stronghold-Protocol-v$Version-windows-x64-setup"
-    Invoke-Checked $Iscc @('/Qp', "/DStageDir=$Client", "/DAppVersion=$Version",
-      "/DWebView2Installer=$WebView2Installer", "/O$Output", "/F$Name", "$PSScriptRoot/installer.iss")
-    Write-Host "Windows installer: $Output/$Name.exe"
+    New-Item -ItemType Directory -Path $ArtifactDirectory -Force | Out-Null
+    $Arguments = @('/Qp', "/DStageDir=$Client", "/DAppVersion=$Version",
+      "/DWebView2Installer=$WebView2Installer", "/O$ArtifactDirectory", "/F$Name")
+    if ($GameStage) { $Arguments += "/DGameDir=$GameStage" }
+    Invoke-Checked $Iscc ($Arguments + "$PSScriptRoot/installer.iss")
+    Write-Host "Windows installer: $ArtifactDirectory/$Name.exe"
   }
 } finally {
   Pop-Location

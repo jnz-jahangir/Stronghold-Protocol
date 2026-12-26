@@ -13,7 +13,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
   ASSET_PACK_README, AUTHOR_TEST_FILES, FOLDER, FONT_ART_PREFIX, REFUSE, RUNTIME_RESEARCH, artPlan, assetPackName, assetPackPlan,
-  assetPackReadme, dropStagedFonts, entryProblems, formatSummary, importableArt, isRefused, packageOutIsUnsafe, parseArgs, plan,
+  assetPackReadme, dropStagedFonts, entryProblems, formatSummary, importableArt, isRefused, makeStage, packageOutIsUnsafe, parseArgs, plan,
   playerPackageJson, rewritePlayerDoc, resolveSpecifier, scanFiles, selectTracked, withoutHeldFonts,
 } from '../tools/package.mjs';
 import { hash16 } from '../server/http/assetIndex.js';
@@ -222,6 +222,42 @@ test('dry-run on a temporary checkout: the full and the lite file lists, the sum
   }
 });
 
+test('the combined release carries the held theme, its outer sprites, and the selected plugins', () => {
+  const { dir, put, rm } = fakeCheckout();
+  const stage = fs.mkdtempSync(path.join(os.tmpdir(), 'sp-package-stage-'));
+  const theme = 'themes/ac_s_closur';
+  const themeFile = `public/assets/local/${theme}/theme.json`;
+  const preview = 'public/assets/local/ui/outer/skin_pre_closur.png';
+  const plugin = 'plugins/personal-draws/plugin.json';
+  const options = { allowDirty: true, env: ENV, measure: false };
+  try {
+    const local = { count: 2, groups: {
+      [theme]: { 'theme.json': { path: `/${themeFile.slice(7)}` } },
+      'ui/outer': { skin_pre_closur: { path: `/${preview.slice(7)}` } },
+    } };
+    put('data/local-assets.json', JSON.stringify(local));
+    put(themeFile, '{}');
+    put(preview, PNG);
+    put(plugin, JSON.stringify({ id: 'personal-draws' }));
+    const ordinary = plan(dir, options);
+    assert.deepEqual(ordinary.themeHeld, [themeFile, preview]);
+    assert.ok(!ordinary.files.includes(plugin));
+    const releaseOptions = { ...options, includeHeldThemes: true, bundledPluginFiles: new Set([plugin]) };
+    const payload = plan(dir, releaseOptions);
+    assert.deepEqual(payload.problems, []);
+    assert.deepEqual(payload.themeHeld, []);
+    const staged = makeStage(dir, payload, stage, { install: false, env: ENV, log: () => {} });
+    for (const file of [themeFile, preview, plugin]) assert.ok(staged.includes(file), file);
+    assert.deepEqual(JSON.parse(fs.readFileSync(path.join(stage, 'data/local-assets.json'), 'utf8')), local);
+    rm(preview);
+    assert.ok(plan(dir, releaseOptions).problems.some((problem) => problem.startsWith(`missing art: ${preview}`)));
+    assert.deepEqual(plan(dir, options).problems, []);
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+    fs.rmSync(stage, { recursive: true, force: true });
+  }
+});
+
 test('scans and guards: home paths and the account name in shipped files (art too), missing art, a stray import, uncommitted files', () => {
   const { dir, put, rm } = fakeCheckout();
   const check = (opts = {}) => plan(dir, { allowDirty: true, env: ENV, ...opts }).problems;
@@ -352,6 +388,7 @@ test('content packs ship: every committed pack of both layouts, never one only o
     assert.equal(r.status, 0, r.stdout + r.stderr);
     const stage = path.join(out, `${FOLDER}-v9.9.9-lite`, FOLDER);
     const index = JSON.parse(fs.readFileSync(path.join(stage, 'packs/index.json'), 'utf8'));
+    assert.equal(index.app, '9.9.9');
     assert.deepEqual(index.packs.map((x) => [x.id, x.type, x.files]), [
       ['en', 'lang', { ui: '/i18n/en.json' }],
       ['qaa', 'lang', { ui: '/i18n/qaa.json', data: '/data/i18n/qaa.json' }],
@@ -395,6 +432,33 @@ test('the stage drops dishonest npm scripts and rewrites unshipped doc links', {
   } finally {
     fs.rmSync(dir, { recursive: true, force: true });
     fs.rmSync(out, { recursive: true, force: true });
+  }
+});
+
+test('a release version override updates package metadata only in the stage', () => {
+  const { dir, put } = fakeCheckout();
+  const stage = fs.mkdtempSync(path.join(os.tmpdir(), 'sp-package-stage-'));
+  const readJson = (root, file) => JSON.parse(fs.readFileSync(path.join(root, file), 'utf8'));
+  try {
+    const payload = plan(dir, { lite: true, allowDirty: true, scan: false, measure: false });
+    assert.deepEqual(payload.problems, []);
+    const constants = `export const APP_VERSION = '${payload.version}';\n`;
+    put('shared/constants.js', constants);
+    const version = '10.0.0';
+    const env = { ...process.env, SP_PACKAGE_SCAN_USER: '0' };
+    makeStage(dir, { ...payload, version }, stage, { install: false, env, log: () => {} });
+    const lock = readJson(stage, 'package-lock.json');
+    assert.equal(readJson(stage, 'package.json').version, version);
+    assert.equal(lock.version, version);
+    assert.equal(lock.packages[''].version, version);
+    assert.equal(readJson(stage, 'MANIFEST.json').app, version);
+    assert.match(fs.readFileSync(path.join(stage, 'shared/constants.js'), 'utf8'), /APP_VERSION = "10\.0\.0";/);
+    assert.equal(fs.readFileSync(path.join(dir, 'shared/constants.js'), 'utf8'), constants);
+    assert.equal(readJson(dir, 'package.json').version, payload.version);
+    assert.equal(readJson(dir, 'package-lock.json').version, payload.version);
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+    fs.rmSync(stage, { recursive: true, force: true });
   }
 });
 

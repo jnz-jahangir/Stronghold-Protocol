@@ -30,10 +30,11 @@ export const packDirs = (root) => ({ publicDir: path.join(root, 'public'), dataD
  * Write the pack index of a checkout (default <root>/packs/index.json); returns its body.
  * @param {string} root
  * @param {string} [out]
+ * @param {string} [app]
  */
-export function writePackIndex(root, out = path.join(root, 'packs', PACK_INDEX_FILE)) {
-  const { packs } = scanPacks(packDirs(root));
-  const body = packIndexOf(packs);
+export function writePackIndex(root, out = path.join(root, 'packs', PACK_INDEX_FILE), app) {
+  const { packs } = scanPacks(packDirs(root), { app });
+  const body = packIndexOf(packs, { app });
   fs.mkdirSync(path.dirname(out), { recursive: true });
   fs.writeFileSync(out, `${JSON.stringify(body, null, 2)}\n`);
   return body;
