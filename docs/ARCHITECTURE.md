@@ -13,6 +13,11 @@ making one, in Chinese). The [settlement usage guide](../server/sim/AGENTS.md) g
 
 ## 1. What runs where
 
+The native launchers in `clients/android/` and `clients/windows/` host the same browser game in the system WebView.
+They can start a private loopback server or open a remote server. Both use `clients/index-assets.mjs` to index
+locally available assets by their immutable URLs for online sessions. Windows build and runtime details are in
+[WINDOWS-CLIENT.md](WINDOWS-CLIENT.md).
+
 AI strategy selection is documented in [BOT_STRATEGIES](BOT_STRATEGIES.md): `botStrategyContract.js` defines
 the five hooks, `botStrategies.js` registers legacy/external/ioleta/adaptive/ioleta-adaptive, and `botIoletaPolicy.js` holds opt-in procurement heuristics.
 

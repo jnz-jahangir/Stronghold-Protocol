@@ -1,6 +1,6 @@
 // Correctness lint only (npm run lint). No formatter, no stylistic rules, no repo-wide reformat.
 //
-// Node: server, shared, tools, scripts, types.
+// Node: server, shared, tools, scripts, clients, types.
 // Browser: public/js (also loaded under Node by unit tests, so `process` is a known global) and the plugin studio's page,
 // public/studio.
 // Tests: Node globals plus browser globals (page.evaluate callbacks).
@@ -51,6 +51,7 @@ const nodeFiles = [
   'tools/**/*.mjs',
   'scripts/**/*.js',
   'scripts/**/*.mjs',
+  'clients/**/*.mjs',
   'types/**/*.js',
 ];
 
@@ -64,6 +65,7 @@ export default [
       'public/dev/**',
       '.cache/**',
       'coverage/**',
+      'out/**',
     ],
   },
   {

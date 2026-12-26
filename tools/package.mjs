@@ -947,7 +947,7 @@ export function dropStagedFonts(stage, log = () => {}) {
  * Copy the plan into `stage`, write the pack index, npm ci (node_modules, public/vendor), write MANIFEST.json, check the
  * stage: what `build` zips and `buildUpdate` compares. Throws on a problem. Returns the staged files.
  */
-function makeStage(root, p, stage, { install, env, log }) {
+export function makeStage(root, p, stage, { install, env, log }) {
   const generated = new Set(p.generated || []);
   log(`copying ${p.files.length - generated.size} files → ${stage}`);
   for (const rel of p.files) if (!generated.has(rel)) copyInto(root, stage, rel);

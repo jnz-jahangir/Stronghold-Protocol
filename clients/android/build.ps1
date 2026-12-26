@@ -165,7 +165,7 @@ try {
     }
   }
   if ($IncludeLocalContent) {
-    Invoke-Checked 'node' @("$PSScriptRoot/index-assets.mjs", (Join-Path $GameBuild 'Stronghold-Protocol'), "$Work/assets/online-assets.tsv")
+    Invoke-Checked 'node' @("$PSScriptRoot/../index-assets.mjs", (Join-Path $GameBuild 'Stronghold-Protocol'), "$Work/assets/online-assets.tsv")
   }
   Copy-Item -LiteralPath "$App/stronghold-android.mjs" -Destination "$Work/assets/stronghold-android.mjs"
   $GameArchives = Get-ChildItem -LiteralPath "$Work/assets" -Filter 'game*.zip' -File | Sort-Object Name

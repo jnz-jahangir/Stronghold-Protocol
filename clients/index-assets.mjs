@@ -1,12 +1,12 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
-import { createAssetIndex, ASSET_INDEX_ROOTS } from '../../server/http/assetIndex.js';
-import { mergeLocalChars, relOf, rewriteManifest, VIEW_MANIFESTS } from '../../server/http/assetViews.js';
-import { MIME } from '../../server/http/files.js';
-import { scanPlugins } from '../../server/plugins/registry.js';
-import { pluginFileUrl } from '../../shared/plugins/visual.js';
-import { hashedPath } from '../../shared/assetPaths.js';
-import { mediaUrl } from '../../public/js/media.js';
+import { createAssetIndex, ASSET_INDEX_ROOTS } from '../server/http/assetIndex.js';
+import { mergeLocalChars, rewriteManifest, VIEW_MANIFESTS } from '../server/http/assetViews.js';
+import { MIME } from '../server/http/files.js';
+import { scanPlugins } from '../server/plugins/registry.js';
+import { pluginFileUrl } from '../shared/plugins/visual.js';
+import { hashedPath } from '../shared/assetPaths.js';
+import { mediaUrl } from '../public/js/media.js';
 
 const [, , root, output] = process.argv;
 const publicDir = path.join(root, 'public');
@@ -70,7 +70,7 @@ try {
     }
   }
   await fs.writeFile(output, [...routes].map(([url, file]) => `${url}\t${file}\n`).join(''));
-  console.log(`Android online asset index: ${routes.size} URLs`);
+  console.log(`Client online asset index: ${routes.size} URLs`);
 } finally {
   index.close();
 }
