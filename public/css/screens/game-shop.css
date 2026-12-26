@@ -40,21 +40,23 @@
 .toolbtn {
   --tb: var(--ice);
   display: flex; align-items: center; gap: .08rem; height: .48rem; padding: 0 .14rem 0 .08rem;
-  background: rgba(8, 11, 10, .90); background: color-mix(in srgb, var(--bg-ink) 90%, transparent); border: 2px solid var(--tb); color: var(--tb); font-size: .19rem; font-weight: 700; letter-spacing: .1em;
+  background-color: rgba(8, 11, 10, .90); background-color: color-mix(in srgb, var(--bg-ink) 90%, transparent); border: 2px solid var(--tb); color: var(--tb); font-size: .19rem; font-weight: 700; letter-spacing: .1em;
   box-shadow: 0 .04rem .14rem rgba(0, 0, 0, .45);
-  transition: background var(--t-fast), box-shadow var(--t-fast), transform var(--t-fast);
+  transition: background-color var(--t-fast), box-shadow var(--t-fast), filter var(--t-fast);
 }
-.toolbtn:hover:not(:disabled) { background: rgba(8, 11, 10, .90); background: color-mix(in srgb, var(--bg-ink) 90%, transparent); background: color-mix(in srgb, var(--tb) 16%, color-mix(in srgb, var(--bg-ink) 90%, transparent)); box-shadow: 0 0 .18rem transparent; box-shadow: 0 0 .18rem color-mix(in srgb, var(--tb) 40%, transparent); }
-.toolbtn:active:not(:disabled) { transform: translateY(1px); }
+.toolbtn:active:not(:disabled) { filter: brightness(.92); }
 .toolbtn:disabled { --tb: var(--line-3); color: var(--text-dim); cursor: not-allowed; }
 .toolbtn__img { width: .34rem; height: .34rem; object-fit: contain; }
 .toolbtn .icon { width: .24rem; height: .24rem; }
 .toolbtn--amber { --tb: var(--amber); }
-.toolbtn--ice.is-on { background: var(--ice); color: #0b1822; }
+.toolbtn--ice.is-on { background-color: var(--ice); color: #0b1822; }
 .toolbtn--ice.is-on kbd { color: #28435a; border-color: #5d88aa; }
-.toolbtn--ice.is-on:hover:not(:disabled) { background: #c2e5ff; color: #0b1822; box-shadow: 0 0 .22rem rgba(159, 212, 255, .6); }
+@media (hover: hover) {
+  .shopbar:not(.shopbar--reg) .toolbtn:hover:not(:disabled) { background-color: color-mix(in srgb, var(--tb) 16%, color-mix(in srgb, var(--bg-ink) 90%, transparent)); box-shadow: 0 0 .18rem color-mix(in srgb, var(--tb) 40%, transparent); }
+  .shopbar:not(.shopbar--reg) .toolbtn--ice.is-on:hover:not(:disabled) { background-color: #c2e5ff; color: #0b1822; box-shadow: 0 0 .22rem rgba(159, 212, 255, .6); }
+}
 .toolbtn--ice.is-on kbd { background: rgba(255, 255, 255, .35) !important; }
-.toolbtn__free { font-size: .13rem; padding: .01rem .06rem; background: var(--mint-500); color: var(--text-on-mint); letter-spacing: 0; }
+.toolbtn__free { font-size: .13rem; padding: .01rem .06rem; background-color: var(--mint-500); color: var(--text-on-mint); letter-spacing: 0; white-space: nowrap; }
 .toolbtn .hex { --hex-h: .26rem; }
 
 .shopbar__row {

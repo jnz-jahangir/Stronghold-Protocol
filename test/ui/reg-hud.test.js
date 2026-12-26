@@ -786,8 +786,11 @@ test('规程 freeze and refresh keep the plate, the label and a 31px glyph (#102
   assert.ok(bar.indexOf("themeKey !== 'ac_n_iron'") < bar.indexOf(regFreeze));
   assert.match(covenantFreeze, /<\$\{Img\} src=\$\{uiUrl\(data\.get\('assets'\), frozen \? 'shopPanel\/frozen_icon2' : 'shopPanel\/frozen_icon'\)\}/);
   assert.match(css, /\.shopbar--reg \.toolbtn \{[^}]*overflow: visible;[^}]*width: 1\.68rem;[^}]*max-width: 1\.78rem; max-height: \.83rem;[^}]*background-size: contain/);
-  assert.match(css, /\.shopbar--reg \.toolbtn--ice\.is-on \{[^}]*background-size: contain/);
-  assert.match(css, /\.shopbar--reg \.toolbtn--amber:active:not\(:disabled\),\s*\.shopbar--reg \.toolbtn--ice:active:not\(:disabled\) \{[^}]*background-size: contain/);
+  const plates = read('public/css/ui-theme.css').match(/\.shopbar--reg \.toolbtn--(?:ice|amber)[^{]*\{[^}]*}/g);
+  assert.equal(plates.length, 5);
+  assert.ok(plates.every((rule) => !/background(?:-size|-position|-repeat)?\s*:/.test(rule)));
+  const baseCss = read('public/css/screens/game-shop.css');
+  assert.match(baseCss, /\.toolbtn__free \{[^}]*white-space: nowrap/);
   assert.match(css, /\.shopbar--reg \.toolbtn > \.toolbtn__img \{[^}]*width: \.31rem; height: \.31rem; max-width: \.31rem; max-height: \.31rem;[^}]*background-size: contain/);
   assert.match(css, /\.shopbar--reg \.toolbtn--ice\.is-on > \.toolbtn__img \{ background-image: var\(--reg-frozen-icon-on, var\(--reg-frozen-icon, none\)\); \}/);
   assert.match(css, /\.shopbar--reg \.toolbtn--amber > \.toolbtn__img \{ background-image: var\(--reg-refresh-icon, none\); \}/);

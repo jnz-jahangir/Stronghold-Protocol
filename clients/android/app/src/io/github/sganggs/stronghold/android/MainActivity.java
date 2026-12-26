@@ -383,6 +383,8 @@ public final class MainActivity extends Activity {
       WebView.setWebContentsDebuggingEnabled(true);
     }
     content.removeAllViews();
+    soloButton = null;
+    messageView = null;
     content.addView(gameView, new FrameLayout.LayoutParams(MATCH, MATCH));
     gameView.loadUrl(url.toString());
     hideSystemBars();
@@ -414,7 +416,14 @@ public final class MainActivity extends Activity {
   }
 
   @Override public void onBackPressed() {
-    if (gameView != null || waitingForLocal) {
+    if (gameView != null) {
+      gameView.evaluateJavascript(
+          "(document.activeElement || document).dispatchEvent(new KeyboardEvent('keydown', "
+              + "{key: 'Escape', code: 'Escape', bubbles: true, cancelable: true, composed: true}));",
+          null);
+      return;
+    }
+    if (waitingForLocal) {
       waitingForLocal = false;
       stopLocal();
       showHome(null);

@@ -63,11 +63,8 @@
 }
 .shopbar--reg .toolbtn kbd { display: none; }
 .shopbar--reg .toolbtn__ticon { display: none; }
-/* The freeze plate follows the prefab's states: not frozen (reads 冻结) is frozen_bg_normal, frozen (reads 解冻) is
-   frozen_bg_unselect / frozen_bg_unlock, unavailable is bg_lock / frozen_bg_disable (ui/regHud.js). With a sprite the
-   colour behind it is transparent (--reg-*-bg), so a pill or a shadow edge shows no box.
-   Hover in game-shop.css sets the `background` shorthand, which would drop the plate; a theme slot's --sp-img-* wins
-   over the pack sprite when that slot is set. */
+/* The freeze plate follows the prefab's states (ui/regHud.js). With a sprite the
+   colour behind it is transparent (--reg-*-bg), so a pill or a shadow edge shows no box. */
 .shopbar--reg .toolbtn--ice {
   color: #e7f4ff;
   background-color: var(--reg-frozen-bg, #2f6f9a);
@@ -77,38 +74,20 @@
   color: #041018;
   background-color: var(--reg-frozen-bg, #8ec8f0);
   background-image: var(--reg-frozen-on, var(--reg-frozen, none));
-  background-repeat: no-repeat; background-position: center; background-size: contain;
 }
 .shopbar--reg .toolbtn--ice:disabled {
   background-image: var(--reg-frozen-lock, var(--reg-frozen, none));
-  background-repeat: no-repeat; background-position: center; background-size: contain;
-}
-.shopbar--reg .toolbtn--ice:not(.is-on):hover:not(:disabled) {
-  background-color: var(--reg-frozen-bg, #3d86b4);
-  background-image: var(--sp-img-shop_frozen, var(--reg-frozen, none));
-  filter: brightness(1.08);
-}
-.shopbar--reg .toolbtn--ice.is-on:hover:not(:disabled) {
-  background-color: var(--reg-frozen-bg, #c2e5ff); color: #041018;
-  background-image: var(--sp-img-shop_frozen_on, var(--reg-frozen-on, var(--reg-frozen, none)));
 }
 .shopbar--reg .toolbtn--amber {
   color: #1a1204;
   background-color: var(--reg-refresh-bg, #e2b04a);
   background-image: var(--reg-refresh, none);
 }
-.shopbar--reg .toolbtn--amber:hover:not(:disabled) {
-  background-color: var(--reg-refresh-bg, #f0c56a);
-  background-image: var(--sp-img-shop_refresh, var(--reg-refresh, none));
-  filter: brightness(1.08);
-}
-.shopbar--reg .toolbtn--amber:active:not(:disabled),
-.shopbar--reg .toolbtn--ice:active:not(:disabled) {
-  background-repeat: no-repeat; background-position: center; background-size: contain;
+@media (hover: hover) {
+  .shopbar--reg .toolbtn:hover:not(:disabled, :active) { filter: brightness(1.08); }
 }
 .shopbar--reg .toolbtn--amber:disabled {
   background-image: var(--reg-refresh-lock, var(--reg-refresh, none));
-  background-repeat: no-repeat; background-position: center; background-size: contain;
   filter: grayscale(.35);
 }
 .shopbar--reg .toolbtn--amber .hex,
